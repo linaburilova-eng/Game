@@ -1,0 +1,33 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'">
+<title>Тихая излучина · 3</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:#f7f6ff;background:#101528;font:16px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
+main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:flex;flex-direction:column}
+header,footer,.row{display:flex;align-items:center;gap:7px}
+header,footer{padding:5px 9px;justify-content:space-between;background:#11162c}
+header span{font-size:14px;color:#bec6df}b{color:#85f5df}header b{font-size:18px;display:block}
+button,select{background:#282f50;color:inherit;border:0;border-radius:12px;padding:8px 13px;font:600 16px -apple-system,system-ui,sans-serif;min-height:44px;touch-action:manipulation}
+button:active,.primary{background:#80edd6;color:#102537}
+button:disabled{opacity:.63}footer button{flex:1}
+#map{position:relative;min-height:0;flex:1}
+#world{width:100%;height:100%;display:block;touch-action:none}
+#tip,#tool{position:absolute;left:8px;top:8px;background:#10152aec;padding:8px 12px;border-radius:13px;font-size:15px;max-width:85%}
+#tip{pointer-events:none}#tool{top:auto;bottom:6px;color:#ffdd96}
+#sheet{position:absolute;right:0;top:0;bottom:0;background:#131930;width:min(410px,100%);overflow:auto;padding:0 12px 24px;box-shadow:-10px 0 42px #05061977;overscroll-behavior:contain}
+#sheet.wide{width:100%}
+h2{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#131930;z-index:3;font-size:21px;padding:6px 0;margin:0}
+p{line-height:1.45}small{font-size:14px;color:#b9c9e2}
+.row{flex-wrap:wrap;margin:8px 0}
+.item{display:flex;align-items:center;text-align:left;width:100%;gap:10px;margin:6px 0}
+.item span{flex:1}.item small{display:block;font-weight:400;margin-top:3px}
+#scene{display:block;width:min(100%,800px);margin:auto}
+#alert{position:fixed;inset:40% 10% auto;text-align:center;background:#631b32;padding:15px;border-radius:12px;pointer-events:none}
+@media(max-width:580px){header,footer{gap:3px;padding:5px 3px}button{padding:7px;font-size:15px}header b{font-size:16px}header span{font-size:13px}header span:nth-child(4){display:none}footer button{font-size:14px;padding:6px 3px}}
+@media(max-height:350px){header span b{display:inline;margin-left:4px}header,footer{padding:2px 6px}}
+</style>
+<main><header id="stats"></header><div id="map"><canvas id="world"></canvas><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><footer><button class="primary" data-act="build">Строить</button><button data-act="city">Город</button><button data-act="jobs">Работа</button><button data-act="council">Совет</button><button data-act="more">Ещё</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div></main>
+<input type="file" id="backup" accept=".json,application/json" hidden><script src="data.js"></script><script src="game.js"></script><script src="view.js"></script><script src="ui.js"></script></html>

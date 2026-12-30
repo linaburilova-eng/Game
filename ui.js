@@ -1,0 +1,158 @@
+"use strict";
+let panel='',category=0,page=0,toast,sceneIDs=[],transfer=false;
+const sheet=$('sheet'),button=(act,text,style='')=>'<button class="'+style+'" data-act="'+act+'">'+text+'</button>',row=html=>'<div class="row">'+html+'</div>';
+const person=id=>['Лена','Лев','Нина','Илья','Максим','Кира','Борис','Лера'][(id-1)%8]+' №'+id;
+const signed=n=>(n>0?'+':'')+n;
+function notice(t){$('tip').textContent=t;clearTimeout(toast);toast=setTimeout(()=>{toast=null;stats()},2900)}
+function stats(){
+ const c=city;
+ let html=[['Казна',s.cash+' ₽'],['В месяц',signed(c.profit)],['Жители',c.pop],['На работе',c.employed+'/'+c.jobs],['Радость',c.mood+'%']].map(([a,b])=>'<span>'+a+' <b>'+b+'</b></span>').join('')+button('speed',s.speed?'×'+s.speed:'▶');
+ if($('stats').innerHTML!==html)$('stats').innerHTML=html;
+ if(!toast)$('tip').textContent='Мес. '+s.month+'  ·  '+(s.speed?(c.pop>c.employed?'Без работы '+(c.pop-c.employed):c.pop>=Math.min(...c.utilities)?'Нужны ресурсы':c.pop>=c.capacity?'Нужно жильё':'Цель '+([...new Set(UNLOCK)].sort((a,b)=>a-b).find(n=>n>s.peak)||1000*(1+Math.floor(s.peak/1000)))):'Пауза');
+ $('tool').hidden=!tool;if(tool)$('tool').textContent=TITLES[tool]+'  '+COST[tool]+' ₽    ×'
+}
+function commit(){evaluate();save();stats();dirty=true}
+function closeMenu(){panel='';sheet.hidden=true;dirty=true}
+function inspect(k){selected=k;page=0;openMenu('inspect')}
+function openMenu(name){
+ let c=city,title='',body='',t=s.tiles[selected],scroll=panel===name?sheet.scrollTop:0;
+ panel=name;sheet.hidden=false;sheet.className=name==='scene'?'wide':'';
+ if(name==='build'){
+  title='Строительство';
+  body='<select id="group" style="width:100%">'+['Кварталы','Службы','Городская среда','Бизнес и досуг','Жильё','Долина','Хозяйство'].map((a,i)=>'<option value="'+i+'" '+(category===i?'selected':'')+'>'+a+'</option>').join('')+'</select>';
+  for(let i of GROUPS[category]){
+   let locked=s.peak<UNLOCK[i];
+   body+='<button class="item" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="112" height="112" style="width:52px" data-icon="'+i+'"></canvas><span>'+TITLES[i]+'<small>'+(locked?'От '+UNLOCK[i]+' жителей':HELP[i]+(TIME[i]?' · '+TIME[i]+' с':''))+'</small></span><b>'+COST[i]+' ₽</b></button>'
+  }
+ }else if(name==='city'){
+  title='Город · месяц '+s.month;
+  body=row(button('pause','Пауза')+button('normal','×1')+button('fast','×3'))+'<p>Жильё '+c.pop+' / '+c.capacity+' · Пробки '+c.congestion+'%</p>'+
+  ['Электричество','Вода','Газ'].map((n,i)=>'<p>'+n+' <b>'+c.pop+' / '+c.utilities[i]+'</b></p>').join('')+
+  '<p>Налоги '+c.income+' ₽ · Расходы '+c.cost+' ₽<br>Торговля '+signed(c.trade)+' ₽</p>'+row(button('minus','−')+'Налог '+s.tax+'%'+button('plus','+'))+row(button('store','Сохранить','primary')+button('center','К центру'))
+ }else if(name==='jobs'){
+  title='Работа';
+  let pool=transfer?Object.keys(s.contracts):c.wait,places=Object.keys(c.workers).filter(k=>c.workers[k]<WORK[s.tiles[k]]);
+  body='<p>Без работы <b>'+ (c.pop-c.employed)+'</b> · Вакансий <b>'+(c.jobs-c.employed)+'</b></p>'+row(button('auto','Автонайм '+(s.manual?'выкл':'вкл'))+button('all','Нанять всех'))+button('transfer',transfer?'К соискателям':'Перевести сотрудника');
+  if(pool.length&&places.length)body+='<p><select id="person">'+pool.map(id=>'<option value="'+id+'">'+person(id)+'</option>').join('')+'</select></p><p><select id="job">'+places.map(k=>'<option value="'+k+'">'+TITLES[s.tiles[k]]+' · '+k+'</option>').join('')+'</select></p>'+button('hire','Назначить','primary');
+  body+='<p>Без жилья '+s.lost.length+' · В приюте '+c.sheltered+'</p>'
+ }else if(name==='council'){
+  title='Совет';
+  body='<p>Загрязнение '+c.pollution+'% · Урожай '+c.food+'<br>Спрос '+c.demand+' · Торговля '+signed(c.trade)+' ₽</p>';
+  body+=c.count(33)?row(['Баланс','Чистый воздух','Субсидии'].map((v,i)=>button('policy'+i,v,i===s.policy?'primary':'')).join(''))+'<p>Поручение №'+(s.level+1)+' · '+['Лес и 0% загрязнения','Урожай не ниже спроса','Работа у каждого','Настроение от 85%'][s.level%4]+' · '+s.streak+'/3 мес.</p>':'Постройте мэрию в разделе «Долина»'
+ }else if(name==='inspect'){
+  title=TITLES[t];
+  body='<p>Квартал '+district(selected)+' · '+selected+' · '+MAINT[t]+' ₽/мес.</p>';
+  if(s.sites[selected])body+='До открытия '+Math.ceil(s.sites[selected])+' с';
+  else{
+   if(BEDS[t])body+='<p>Жителей '+s.families[selected].length+' / '+BEDS[t]+' · Настроение '+c.happy[selected]+'%</p><p>'+ (c.issues[selected].join('<br>')||'Все довольны')+'</p>';
+   else if(!c.online(selected))body+='Нет дороги до въезда';
+   else if(WORK[t])body+='<p>Сотрудников '+c.workers[selected]+' / '+WORK[t]+'</p>';
+   if(![1,31].includes(t))body+=row(button('scene',BEDS[t]?'Квартиры':'Заглянуть внутрь','primary'))
+  }
+  body+=row(button('zoom','Приблизить')+button('remove','Снести'))
+ }else if(name==='scene'){
+  title=TITLES[t];sceneIDs=[];
+  for(let [home,ids] of Object.entries(s.families))for(let id of ids)if((BEDS[t]?home:locationOf(id,home))===selected)sceneIDs.push(id);
+  if(t===23)sceneIDs.push(...s.lost.slice((c.places[23]||[]).indexOf(selected)*60,((c.places[23]||[]).indexOf(selected)+1)*60));
+  page=clamp(page,0,Math.max(0,Math.ceil(sceneIDs.length/3)-1));
+  let shown=sceneIDs.slice(page*3,page*3+3);
+  body='<canvas id="scene" width="1000" height="450"></canvas>'+row(button('prev','‹')+(page+1)+' / '+Math.max(1,Math.ceil(sceneIDs.length/3))+button('next','›')+shown.map(id=>person(id)).join(' · '));
+  if(!shown.length)body+='<p>Сейчас здесь никого нет</p>';
+  for(let id of shown){
+   let job=s.contracts[id],place=locationOf(id,selected);
+   body+='<p>'+person(id)+' · '+(job?PROFESSIONS[s.tiles[job]]:'Ищет работу')+' · '+(place==='street'?'Гуляет':TITLES[s.tiles[place]])+'</p>'
+  }
+ }else{
+  title='Тихая излучина · 3';
+  body='<p>'+statusText+'</p>'+row(button('export','Скачать город')+button('import','Из файла'))+'<p>Касание — осмотр. Сдвиг карты одним пальцем, масштаб двумя. Скорость меняется кнопкой справа вверху.</p>'+button('cards',name==='cards'?'Скрыть карточки':'Карточки');
+  if(name==='cards')for(let i=0;i<16;i++){
+   let id=c.people[i];
+   if(i<8&&!id)continue;
+   body+='<div class="item"><canvas style="width:76px" width="152" height="152" data-face="'+(i<8?(id-1)%8:i)+'"></canvas>'+(i<8?person(id):['Корги','Ретривер','Кот','Лебедь','Корова','Овца','Курица','Кролик'][i-8])+'</div>'
+  }
+  body+='<h3>Новости</h3>'+s.news.map(v=>'<p>'+String(v).replaceAll('<','&lt;')+'</p>').join('')
+ }
+ sheet.innerHTML='<h2>'+title+button('close','Закрыть')+'</h2>'+body;
+ sheet.scrollTop=scroll;
+ for(let el of sheet.querySelectorAll('[data-icon]'))sprite(el.getContext('2d'),+el.dataset.icon,56,112,110);
+ for(let el of sheet.querySelectorAll('[data-face]'))figure(el.getContext('2d'),+el.dataset.face,76,151,134);
+ if(name==='scene')scene()
+}
+function scene(){
+ let g=$('scene').getContext('2d'),t=s.tiles[selected],park=[4,24,35,36].includes(t),bar=[20,21,34].includes(t),time=s.time+motion;
+ g.clearRect(0,0,1000,450);
+ if(park||bar)g.drawImage(images.places,0,park?627:0,1254,627,0,0,1000,450);
+ else{g.fillStyle='#372c49';g.fillRect(0,0,1000,450);g.fillStyle='#60445a';g.fillRect(0,295,1000,155);sprite(g,t,500,270,240)}
+ if(park){figure(g,11,730+95*Math.sin(time*.4),290,85);figure(g,11,590+95*Math.sin(time*.4),300,70)}
+ if(t===32)for(let i=0;i<3;i++)figure(g,i+12,230+i*245,225,120);
+ sceneIDs.slice(page*3,page*3+3).forEach((id,i)=>{
+  if(BEDS[t]&&locationOf(id,selected)!==selected)return;
+  let a=(id-1)%8,x=165+i*312,y=406;
+  if(park&&i===0)return figure(g,a,x,323,152,true);
+  if(park&&i===1){x+=100*Math.sin(time*.4);figure(g,8+id%2,x-120,y,97)}
+  if((park||bar)&&i===2)return figure(g,a+8,x+13*Math.sin(time*5),y-18*Math.abs(Math.sin(time*5)),232,true);
+  figure(g,a,x,y,205);
+  if(bar&&i===1){g.fillStyle='#ffb345';g.fillRect(x+27,y-129+25*Math.sin(time*3),21,31)}
+  if(bar&&i===Math.floor(time)%2){g.fillStyle='#fffaee';g.font='44px system-ui';g.fillText('•••',x-24,175)}
+ })
+}
+document.onchange=e=>{if(e.target.id==='group'){category=+e.target.value;sheet.scrollTop=0;openMenu('build')}};
+document.onclick=e=>{
+ let a=e.target.closest('button')?.dataset.act;if(!a||!loaded)return;
+ if(a==='close')return closeMenu();
+ if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();return stats()}
+ if(a.startsWith('policy'))s.policy=+a.slice(6);
+ else switch(a){
+  case 'speed':s.speed=({0:1,1:3,3:0})[s.speed];break;
+  case 'pause':case 'normal':case 'fast':s.speed=({pause:0,normal:1,fast:3})[a];break;
+  case 'minus':case 'plus':s.tax=clamp(s.tax+(a==='plus'?1:-1),5,20);break;
+  case 'export':{
+   let link=document.createElement('a');
+   link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
+   link.download='Tihaya-'+s.month+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return
+  }
+  case 'import':$('backup').click();return;
+  case 'store':save();closeMenu();return notice('Сохранено');
+  case 'center':s.cx=-45;s.cy=284;s.z=1;closeMenu();break;
+  case 'auto':s.manual=!s.manual;break;
+  case 'all':{let old=s.manual;s.manual=false;evaluate();s.manual=old;break}
+  case 'transfer':transfer=!transfer;break;
+  case 'hire':s.contracts[$('person').value]=$('job').value;break;
+  case 'prev':case 'next':page+=a==='next'?1:-1;return openMenu('scene');
+  case 'remove':closeMenu();tool=5;pick(...point(...xy(selected)));tool=0;stats();return;
+  case 'zoom':{let [x,y]=xy(selected);s.cx=(x-y)*64;s.cy=(x+y)*32-20;s.z=2;closeMenu();break}
+  case 'cards':return openMenu(panel==='cards'?'more':'cards');
+  default:return openMenu(a)
+ }
+ commit();if(panel)openMenu(panel)
+};
+$('tool').onclick=()=>{tool=0;stats()};
+let motion=0,last=performance.now();
+document.addEventListener('visibilitychange',()=>{save();last=performance.now()});
+window.addEventListener('pagehide',save);
+assets.then(()=>{
+ loaded=true;commit();notice(statusText);
+ setInterval(()=>{
+  const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;
+  if(document.hidden)return;
+  if(!panel&&s.speed){let sec=Math.floor(s.time);tick(dt*s.speed);if(sec!==Math.floor(s.time))stats();dirty=true}
+  else if(panel==="scene"&&s.speed){motion+=dt*s.speed;scene()}
+  if(dirty){draw();dirty=false}
+ },66)
+}).catch(()=>{$('tip').textContent='Не загрузились картинки. Проверьте папку игры.'})
+
+$('backup').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const previous=s;
+ try{
+  const data=JSON.parse(await file.text());
+  if(data.tiles['0,5']!==1||!Number.isFinite(data.cash)||!Number.isFinite(data.month)||!Array.isArray(data.news)||!data.contracts||!data.families||!data.sites||!Array.isArray(data.lost))throw Error();
+  if(!Object.keys(data.tiles).every(k=>/^\d+,\d+$/.test(k)&&Number.isInteger(data.tiles[k])&&TITLES[data.tiles[k]]))throw Error();
+  if(!Object.values(data.families).every(ids=>Array.isArray(ids)&&ids.every(Number.isInteger))||!data.lost.every(Number.isInteger))throw Error();
+  for(let k in empty())if(typeof empty()[k]==='number'&&!Number.isFinite(data[k]))throw Error();
+  for(let k of Object.keys(data.sites))if(!Number.isFinite(data.sites[k]))throw Error();
+  if(!confirm('Заменить текущий город копией за месяц '+data.month+'?'))return;
+  s=data;evaluate();closeMenu();tool=0;commit();notice('Копия загружена')
+ }catch{s=previous;evaluate();closeMenu();notice('Файл не подходит. Город не изменён')}
+ finally{e.target.value=''}
+};

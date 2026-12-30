@@ -1,0 +1,124 @@
+"use strict";
+const $=id=>document.getElementById(id), key="tihaya.phone.3";
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),xy=k=>k.split(',').map(Number), adj=k=>{let [x,y]=xy(k);return [[x+1,y],[x-1,y],[x,y+1],[x,y-1]].map(String)};
+const water=(x,y)=>[0,1].includes(x-RIVER[y%10]), district=k=>{let [x,y]=xy(k);return 1+Math.floor(x/12)+4*Math.floor(y/12)};
+const empty=()=>({tiles:{},families:{},contracts:{},sites:{},lost:[],cash:550,tax:10,peak:9,next:10,month:1,time:0,speed:1,policy:0,level:0,streak:0,manual:false,news:[],cx:-45,cy:284,z:1});
+function start(){
+ let a=empty();
+ for(let x=0;x<8;x++)a.tiles[[x,5]]=1;
+ for(let [i,x] of [3,5,6].entries()){a.tiles[[x,4]]=2;a.families[[x,4]]=[1+i*3,2+i*3,3+i*3]}
+ a.tiles['4,4']=4;a.tiles['4,6']=3;
+ for(let x=17;x<=20;x++)for(let y=13;y<=15;y++)a.tiles[[x,y]]=35;
+ return a
+}
+function importOld(text){
+ let a=empty(),fields={};
+ for(let m of text.matchAll(/^(\w+)=([\s\S]*?)(?=^\w+=|(?![\s\S]))/gm)){
+  let raw=m[2].trim().replace(/Vector2i?\(\s*(-?[\d.]+),\s*(-?[\d.]+)\)/g,'"$1,$2"').replace(/([{,]\s*)(\d+)\s*:/g,'$1"$2":');
+  try{fields[m[1]]=JSON.parse(raw)}catch{}
+ }
+ let [tiles,cash,pop,month,tax,elapsed]=fields.state;
+ if(tiles['0,5']!==1||!fields.households||!Number.isFinite(cash))throw Error('save');
+ Object.assign(a,{tiles,cash,month,tax,families:fields.households,next:fields.next_id,lost:fields.displaced||[],time:fields.clock_time||elapsed,sites:fields.sites||{},contracts:fields.contracts||{}});
+ for(let k of ['peak','manual','level','streak','policy','news'])if(fields[k]!=null)a[k]=fields[k];
+ if(fields.camera){[a.cx,a.cy]=xy(fields.camera[0]);a.speed=fields.camera[2]}
+ if(Object.values(a.families).flat().length+a.lost.length!==pop)throw Error('population');
+ return a
+}
+let statusText='Автосохранение включено',s;
+try{
+ let current=localStorage.getItem(key),old=localStorage.getItem('tihaya.auto.v1');
+ if(current)s=JSON.parse(current);
+ else if(old){s=importOld(old);statusText='Город перенесён из версии 2'}
+}catch{statusText='Не удалось открыть сохранение v2. Оригинал сохранён.'}
+s=s||start();
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(s))}
+ catch{$('alert').hidden=false;$('alert').textContent='Safari не разрешает сохранить игру'}
+}
+function report(t){s.news.unshift('Месяц '+s.month+' · '+t);s.news.length=Math.min(8,s.news.length)}
+let city;
+function evaluate(){
+ const active=Object.keys(s.tiles).filter(k=>!s.sites[k]),net=new Set(['0,5']);
+ for(let k of net)for(let q of adj(k))if(s.tiles[q]===1)net.add(q);
+ let online=k=>[4,35,36].includes(s.tiles[k])||adj(k).some(q=>net.has(q));
+ let homes=[],workers={},issues={},happy={},capacity=0,jobs=0,cost=0,places={},people=[...s.lost],eligible=[...s.lost];
+ for(let k of active){
+  let t=s.tiles[k];cost+=MAINT[t];
+  if(BEDS[t]){homes.push(k);let f=s.families[k]??=[];people.push(...f);if(online(k)){capacity+=BEDS[t];eligible.push(...f)}}
+  if(!online(k))continue;
+  (places[t]??=[]).push(k);
+  if(WORK[t]){workers[k]=0;jobs+=WORK[t]}
+ }
+ let wait=[],work={};
+ for(let id of eligible){let k=s.contracts[id];if(workers[k]<WORK[s.tiles[k]]){workers[k]++;work[id]=k}else wait.push(id)}
+ let cursor=0;
+ if(!s.manual)for(let k in workers)while(workers[k]<WORK[s.tiles[k]]&&cursor<wait.length){work[wait[cursor++]]=k;workers[k]++}
+ s.contracts=work;wait=wait.slice(cursor);
+ let pop=people.length,employed=Object.keys(work).length,count=t=>places[t]?.length||0,staff=t=>(places[t]||[]).reduce((a,k)=>a+workers[k],0);
+ let near=(k,t,r)=>{let [x,y]=xy(k);return (places[t]||[]).some(q=>{let [u,v]=xy(q);return (u-x)**2+(v-y)**2<=r*r})};
+ let utilities=[48+144*(count(6)+count(40)),48+144*count(7),48+144*count(14)];
+ let congestion=clamp(Math.round(100*employed/(net.size*6+count(10)*80+count(25)*150+count(31)*15))-40,0,90);
+ if(!count(33))s.policy=0;
+ let pollution=clamp(20*count(19)+4*count(6)+Math.floor(congestion/3)-count(35)*5-count(36)*2-count(17)*3-count(18)*4-(s.policy===1?35:0),0,100);
+ let grain=staff(32)*[4,6,5,2][Math.floor((s.month-1)/3)%4],food=Math.floor((grain+staff(37)*5+Math.min(grain,staff(39)*4))*(s.policy===2?1.5:1));
+ let demand=Math.ceil(pop/4)+count(20)*3+count(34)*2,trade=food>demand?Math.min(food-demand,staff(38)*6):2*Math.min(0,food-demand+12);
+ cost+=s.policy?12+Math.ceil(pop*.08):0;
+ let income=Math.round(employed*s.tax*.5),profit=income+trade-cost,total=0,served=0;
+ for(let k of homes){
+  let f=s.families[k],list=issues[k]=[],minor=0;
+  if(!online(k))list.push('Нет дороги');else served+=f.length;
+  utilities.forEach((v,i)=>{if(!online(k)||served>v)list.push(['Нет света','Нет воды','Нет газа'][i])});
+  if(!near(k,3,4)&&!near(k,22,7)&&!near(k,38,5))list.push('Далеко за продуктами');
+  if(s.peak>=40&&!near(k,8,6))list.push('Нужна школа');
+  if(s.peak>=75&&!near(k,10,6))list.push('Нужен автобус');
+  if(s.peak>=100&&!places[9]?.some(q=>district(q)===district(k)))list.push('Нет больницы в квартале');
+  if(![4,12,24,20,21,22,34,35,36].some(t=>near(k,t,t===4?4:6)))list.push('Негде отдохнуть');
+  if(f.some(id=>!work[id]))list.push('Нет работы');
+  for(let t of [15,16,17,18])if(t<17?s.peak>=150&&!near(k,t,8):served>80+600*count(t)){minor++;list.push('Нужны службы • '+TITLES[t])}
+  if(pollution&&near(k,19,4)&&!near(k,35,3))list.push('Дым завода');
+  if(congestion>60){list.push('Пробки');minor++}
+  happy[k]=clamp(Math.round(98-pollution/12-12*list.length+9*minor-4*(s.tax-10)),0,100);
+  total+=f.length*happy[k]
+ }
+ let sheltered=Math.min(s.lost.length,count(23)*60),mood=Math.round((total+40*sheltered)/Math.max(1,pop));
+ city={active,net,online,homes,people,pop,capacity,workers,jobs,employed,wait,cost,places,issues,happy,utilities,mood,profit,count,near,trade,food,demand,pollution,income,congestion,sheltered};
+}
+function month(){
+ let c=city;s.cash+=c.profit;s.month++;
+ if(c.count(33)){
+  let ok=[!c.pollution&&c.count(35),c.food>=c.demand,c.employed===c.pop,c.mood>=85][s.level%4];
+  s.streak=ok&&c.pop>=9?s.streak+1:0;
+  if(s.streak>=3){s.streak=0;s.level++;let reward=150+Math.min(s.level*25,1000);s.cash+=reward;report('Награда совета +'+reward+' ₽')}
+ }
+ let room=Math.min(...c.utilities,c.jobs+Math.max(3,Math.floor(c.jobs/12)))-c.pop,growth=3+Math.floor(c.pop/40);
+ for(let k of c.homes){
+  let f=s.families[k],max=BEDS[s.tiles[k]];
+  if(!c.online(k)||c.happy[k]<45){f.pop();continue}
+  while(s.lost.length&&f.length<max)f.push(s.lost.pop());
+  if(c.happy[k]>=60){
+   let n=Math.max(0,Math.min(room,growth,max-f.length,c.near(k,10,6)?4:2));
+   room-=n;growth-=n;while(n-->0)f.push(s.next++)
+  }
+ }
+ evaluate();
+ UNLOCK.forEach((n,t)=>{if(n>s.peak&&n<=city.pop)report('Доступно • '+TITLES[t])});
+ s.peak=Math.max(s.peak,city.pop)
+}
+function tick(delta){
+ let old=s.time;s.time+=delta;
+ let changed=false;
+ for(let k in s.sites)if((s.sites[k]-=delta)<=0){delete s.sites[k];report('Готово • '+TITLES[s.tiles[k]]);changed=true}
+ if(changed)evaluate();
+ if(Math.floor(old/10)!==Math.floor(s.time/10)){month();changed=true}
+ if(changed||Math.floor(old/3)!==Math.floor(s.time/3))save()
+}
+function locationOf(id,home){
+ let slot=Math.floor(s.time/15),phase=slot%6,job=s.contracts[id];
+ if(job&&(s.tiles[job]===34?[0,5]:[2,3]).includes(phase))return job;
+ if(phase===1||(slot+id)%7===0)return home;
+ if((slot+id)%6===0)return 'street';
+ let venues=([0,5].includes(phase)?[34,20,21,4]:[4,36,35,38,3,12,24]).flatMap(t=>city.places[t]||[]).filter(k=>s.tiles[k]!==34||city.workers[k]);
+ return venues[(slot+id+Math.floor(id/8))%venues.length]||home
+}
+evaluate();
