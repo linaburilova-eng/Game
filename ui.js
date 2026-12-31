@@ -1,5 +1,5 @@
 "use strict";
-let panel='',category=0,page=0,toast,sceneIDs=[],transfer=false;
+let pendingCity=null,panel='',category=0,page=0,toast,sceneIDs=[],transfer=false;
 const sheet=$('sheet'),button=(act,text,style='')=>'<button class="'+style+'" data-act="'+act+'">'+text+'</button>',row=html=>'<div class="row">'+html+'</div>';
 const person=id=>['Лена','Лев','Нина','Илья','Максим','Кира','Борис','Лера'][(id-1)%8]+' №'+id;
 const signed=n=>(n>0?'+':'')+n;
@@ -22,49 +22,75 @@ function openMenu(name){
  if(name==='jobs'){
   title='Работа';
   let pool=transfer?Object.keys(s.contracts):c.wait,places=Object.keys(c.workers).filter(k=>c.workers[k]<WORK[s.tiles[k]]);
-  body='<p>Без работы <b>'+ (c.pop-c.employed)+'</b> · Вакансий <b>'+(c.jobs-c.employed)+'</b></p>'+row(button('auto','Автонайм '+(s.manual?'выкл':'вкл'))+button('all','Нанять всех'))+button('transfer',transfer?'К соискателям':'Перевести сотрудника');
-  if(pool.length&&places.length)body+='<p><select id="person">'+pool.map(id=>'<option value="'+id+'">'+person(id)+'</option>').join('')+'</select></p><p><select id="job">'+places.map(k=>'<option value="'+k+'">'+TITLES[s.tiles[k]]+' · '+k+'</option>').join('')+'</select></p>'+button('hire','Назначить','primary');
-  body+='<p>Без жилья '+s.lost.length+' · В приюте '+c.sheltered+'</p>'
+  body=tiles([['💼','Без работы',c.pop-c.employed],['🏪','Вакансии',c.jobs-c.employed],['🏠','Без жилья',s.lost.length],['🛏️','В приюте',c.sheltered]])+
+   progress('Трудоустройство',c.employed,c.pop)+row(button('auto','Автонайм '+(s.manual?'○':'✓'),s.manual?'':'primary')+button('all','Нанять всех'));
+  if(!places.length)body+=linkCard('tab2',icon(3),'Создать рабочие места','Построить магазин');
+  body+=button('transfer',transfer?'← К соискателям':'⇄ Перевести сотрудника','full');
+  if(pool.length){
+   body+='<h3>'+(transfer?'Сотрудники':'Ищут работу')+'</h3><div class="faces">'+pool.slice(0,12).map(id=>'<div>'+face(id)+person(id)+'</div>').join('')+'</div>';
+   if(places.length)body+='<div class="box"><select aria-label="Житель" id="person">'+pool.map(id=>'<option value="'+id+'">'+person(id)+'</option>').join('')+'</select><select aria-label="Место работы" id="job">'+places.map(k=>'<option value="'+k+'">'+TITLES[s.tiles[k]]+' · '+k+' · '+(WORK[s.tiles[k]]-c.workers[k])+' мест</option>').join('')+'</select>'+button('hire','✓ Назначить','primary full')+'</div>'
+  }
+  if(s.lost.length)body+=linkCard('tab1',icon(2),'Построить жильё','Для жителей без дома')
  }else if(name==='council'){
   title='Совет';
-  body='<p>Загрязнение '+c.pollution+'% · Урожай '+c.food+'<br>Спрос '+c.demand+' · Торговля '+signed(c.trade)+' ₽</p>';
-  body+=c.count(33)?row(['Баланс','Чистый воздух','Субсидии'].map((v,i)=>button('policy'+i,v,i===s.policy?'primary':'')).join(''))+'<p>Поручение №'+(s.level+1)+' · '+['Лес и 0% загрязнения','Урожай не ниже спроса','Работа у каждого','Настроение от 85%'][s.level%4]+' · '+s.streak+'/3 мес.</p>':'Постройте мэрию в разделе «Долина»'
+  body=tiles([['🌿','Загрязнение',c.pollution+'%'],['🌾','Урожай',c.food],['🧺','Спрос',c.demand],['🪙','Торговля',signed(c.trade)+' ₽']])+
+   progress('Продовольствие',c.food,c.demand);
+  if(c.count(33)){
+   body+=progress(['Лес и чистый воздух','Урожай не ниже спроса','Работа у каждого','Настроение от 85%'][s.level%4]+' · мес.',s.streak,3)+
+    ['⚖️ Баланс','🌳 Чистый воздух','🌾 Субсидии'].map((v,i)=>button('policy'+i,v,i===s.policy?'primary full':'full')).join('')
+  }else body+=linkCard('tab4',icon(33),'Построить мэрию','Откроет поручения и выбор политики');
+  body+=linkCard('tab6',icon(32),'Сельское хозяйство','Фермы, теплицы и мельницы')
+ }else if(name==='restore'){
+  title='Заменить город?';
+  body=tiles([['🌃','Сейчас','Мес. '+s.month],['💾','Из файла','Мес. '+pendingCity.month]])+row(button('close','Отмена')+button('accept','Заменить','danger'))
+ }else if(name==='demolish'){
+  title='Снести здание?';
+  body=tiles([['🪙','Возврат',Math.floor(COST[t]/2)+' ₽'],['🏠','Потеряют жильё',s.families[selected]?.length||0]])+row(button('close','Отмена')+button('destroy','Снести','danger'))
  }else if(name==='inspect'){
   title=TITLES[t];
-  body='<p>Квартал '+district(selected)+' · '+selected+' · '+MAINT[t]+' ₽/мес.</p>';
-  if(s.sites[selected])body+='До открытия '+Math.ceil(s.sites[selected])+' с';
+  body='<div class="address">Квартал '+district(selected)+' · '+selected+'<b>'+MAINT[t]+' ₽/мес.</b></div>';
+  if(s.sites[selected])body+=progress('Строительство · сек.',TIME[t]-Math.ceil(s.sites[selected]),TIME[t]);
   else{
-   if(BEDS[t])body+='<p>Жителей '+s.families[selected].length+' / '+BEDS[t]+' · Настроение '+c.happy[selected]+'%</p><p>'+ (c.issues[selected].join('<br>')||'Все довольны')+'</p>';
-   else if(!c.online(selected))body+='Нет дороги до въезда';
-   else if(WORK[t])body+='<p>Сотрудников '+c.workers[selected]+' / '+WORK[t]+'</p>';
-   if(![1,31].includes(t))body+=row(button('scene',BEDS[t]?'Квартиры':'Заглянуть внутрь','primary'))
+   if(BEDS[t])body+=tiles([['👥','Жители',s.families[selected].length+' / '+BEDS[t]],['😊','Настроение',c.happy[selected]+'%']]);
+   else if(WORK[t])body+=progress('Сотрудники',c.workers[selected]||0,WORK[t]);
+   let list=problems(selected);
+   if(list.length){
+    body+='<h3>Чего не хватает</h3>';
+    for(let label of list){
+     let [symbol,target,hint]=needs[label];
+     if(list.includes('Нет дороги')&&[6,7,14].includes(target)){target=1;hint='Сначала подключить дорогу'}
+     body+=linkCard(typeof target==='number'?'solve'+target:target,symbol,label,hint)
+    }
+   }else if(BEDS[t])body+='<div class="box">💚 Все потребности закрыты</div>';
+   if(![1,31].includes(t))body+=button('scene',BEDS[t]?'🔑 Квартиры':'🚪 Заглянуть внутрь','primary full')
   }
-  body+=row(button('zoom','Приблизить')+button('remove','Снести'))
+  body+=row(button('zoom','⊕ Приблизить')+(selected==='0,5'?'':button('remove','Снести','danger')))
  }else if(name==='scene'){
   title=TITLES[t];sceneIDs=[];
   for(let [home,ids] of Object.entries(s.families))for(let id of ids)if((BEDS[t]?home:locationOf(id,home))===selected)sceneIDs.push(id);
   if(t===23)sceneIDs.push(...s.lost.slice((c.places[23]||[]).indexOf(selected)*60,((c.places[23]||[]).indexOf(selected)+1)*60));
   page=clamp(page,0,Math.max(0,Math.ceil(sceneIDs.length/3)-1));
   let shown=sceneIDs.slice(page*3,page*3+3);
-  body='<canvas id="scene" width="1000" height="450"></canvas>'+row(button('prev','‹')+(page+1)+' / '+Math.max(1,Math.ceil(sceneIDs.length/3))+button('next','›')+shown.map(id=>person(id)).join(' · '));
+  body='<canvas id="scene" width="1000" height="450"></canvas>'+row(button('prev','‹')+(page+1)+' / '+Math.max(1,Math.ceil(sceneIDs.length/3))+button('next','›'));
   if(!shown.length)body+='<p>Сейчас здесь никого нет</p>';
   for(let id of shown){
    let job=s.contracts[id],place=locationOf(id,selected);
-   body+='<p>'+person(id)+' · '+(job?PROFESSIONS[s.tiles[job]]:'Ищет работу')+' · '+(place==='street'?'Гуляет':TITLES[s.tiles[place]])+'</p>'
+   body+='<p>'+face(id)+person(id)+' · '+(job?PROFESSIONS[s.tiles[job]]:'Ищет работу')+' · '+(place==='street'?'Гуляет':TITLES[s.tiles[place]])+'</p>'
   }
  }else{
-  title='Тихая излучина · 3';
-  body='<p>'+statusText+'</p>'+row(button('export','Скачать город')+button('import','Из файла'))+'<p>Касание — осмотр. Сдвиг карты одним пальцем, масштаб двумя. Скорость меняется кнопкой справа вверху.</p>'+button('cards',name==='cards'?'Скрыть карточки':'Карточки');
+  title=name==='cards'?'Жители и животные':'Тихая излучина';
+  body='<p>💾 '+statusText+'</p>'+row(button('export','Скачать город')+button('import','Из файла'))+'<div class="gestures">👆 Осмотр　↔ Карта　🤏 Масштаб</div>'+button('cards',name==='cards'?'Скрыть карточки':'Карточки');
   if(name==='cards')for(let i=0;i<16;i++){
    let id=c.people[i];
    if(i<8&&!id)continue;
    body+='<div class="item"><canvas style="width:76px" width="152" height="152" data-face="'+(i<8?(id-1)%8:i)+'"></canvas>'+(i<8?person(id):['Корги','Ретривер','Кот','Лебедь','Корова','Овца','Курица','Кролик'][i-8])+'</div>'
   }
-  body+='<h3>Новости</h3>'+s.news.map(v=>'<p>'+String(v).replaceAll('<','&lt;')+'</p>').join('')
+  body+='<h3>📰 Новости</h3>'+s.news.map(v=>'<p>'+String(v).replaceAll('<','&lt;')+'</p>').join('')
  }
- sheet.innerHTML='<h2>'+title+button('close','Закрыть')+'</h2>'+body;
+ sheet.classList.add('visual');
+ sheet.innerHTML='<h2>'+title+'<button aria-label="Закрыть" data-act="close">×</button></h2>'+(name==='scene'?'':banner(name,t))+body;
  sheet.scrollTop=scroll;
- for(let el of sheet.querySelectorAll('[data-icon]'))sprite(el.getContext('2d'),+el.dataset.icon,56,112,110);
+ for(let el of sheet.querySelectorAll('[data-icon]'))sprite(el.getContext('2d'),+el.dataset.icon,168,336,330);
  for(let el of sheet.querySelectorAll('[data-face]'))figure(el.getContext('2d'),+el.dataset.face,76,151,134);
  if(name==='scene')scene()
 }
@@ -72,7 +98,7 @@ function scene(){
  let g=$('scene').getContext('2d'),t=s.tiles[selected],park=[4,24,35,36].includes(t),bar=[20,21,34].includes(t),time=s.time+motion;
  g.clearRect(0,0,1000,450);
  if(park||bar)g.drawImage(images.places,0,park?627:0,1254,627,0,0,1000,450);
- else{g.fillStyle='#372c49';g.fillRect(0,0,1000,450);g.fillStyle='#60445a';g.fillRect(0,295,1000,155);sprite(g,t,500,270,240)}
+ else room(g,t)
  if(park){figure(g,11,730+95*Math.sin(time*.4),290,85);figure(g,11,590+95*Math.sin(time*.4),300,70)}
  if(t===32)for(let i=0;i<3;i++)figure(g,i+12,230+i*245,225,120);
  sceneIDs.slice(page*3,page*3+3).forEach((id,i)=>{
@@ -111,6 +137,13 @@ document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a||!loaded)return;
  if(a==='close')return closeMenu();
  if(a.startsWith('tab')){category=+a.slice(3);return openMenu("build")}
+ if(a.startsWith('solve')){
+  let target=+a.slice(5);
+  category=shelves.findIndex(v=>v[2].includes(target));
+  openMenu('build');
+  let el=sheet.querySelector('[data-act=buy'+target+']');
+  el.classList.add('recommended');el.scrollIntoView({block:'nearest',inline:'center'});return
+ }
  if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();notice(HELP[tool]);return stats()}
  if(a.startsWith('policy'))s.policy=+a.slice(6);
  else switch(a){
@@ -122,6 +155,12 @@ document.onclick=e=>{
    link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
    link.download='Tihaya-'+s.month+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return
   }
+  case 'accept':{
+   let previous=s;
+   try{s=pendingCity;evaluate();closeMenu();tool=0;commit();notice('Копия загружена')}
+   catch{s=previous;evaluate();closeMenu();notice('Файл не подходит')}
+   return
+  }
   case 'import':$('backup').click();return;
   case 'store':save();closeMenu();return notice('Сохранено');
   case 'center':s.cx=-45;s.cy=284;s.z=1;closeMenu();break;
@@ -130,7 +169,12 @@ document.onclick=e=>{
   case 'transfer':transfer=!transfer;break;
   case 'hire':s.contracts[$('person').value]=$('job').value;break;
   case 'prev':case 'next':page+=a==='next'?1:-1;return openMenu('scene');
-  case 'remove':closeMenu();tool=5;pick(...point(...xy(selected)));tool=0;stats();return;
+  case 'remove':return openMenu('demolish');
+  case 'destroy':{
+   let k=selected,t=s.tiles[k];if(!t||k==='0,5')return closeMenu();
+   s.lost.push(...(s.families[k]||[]));delete s.families[k];delete s.tiles[k];delete s.sites[k];s.cash+=Math.floor(COST[t]/2);
+   closeMenu();return commit()
+  }
   case 'zoom':{let [x,y]=xy(selected);s.cx=(x-y)*64;s.cy=(x+y)*32-20;s.z=2;closeMenu();break}
   case 'cards':return openMenu(panel==='cards'?'more':'cards');
   default:return openMenu(a)
@@ -162,8 +206,7 @@ $('backup').onchange=async e=>{
   if(!Object.values(data.families).every(ids=>Array.isArray(ids)&&ids.every(Number.isInteger))||!data.lost.every(Number.isInteger))throw Error();
   for(let k in empty())if(typeof empty()[k]==='number'&&!Number.isFinite(data[k]))throw Error();
   for(let k of Object.keys(data.sites))if(!Number.isFinite(data.sites[k]))throw Error();
-  if(!confirm('Заменить текущий город копией за месяц '+data.month+'?'))return;
-  s=data;evaluate();closeMenu();tool=0;commit();notice('Копия загружена')
+  pendingCity=data;openMenu('restore')
  }catch{s=previous;evaluate();closeMenu();notice('Файл не подходит. Город не изменён')}
  finally{e.target.value=''}
 };
@@ -197,8 +240,8 @@ function dashboard(c,scroll){
  const meters=services.map(([name,t,max,color,tab])=>{
   let low=c.pop>max;
   return `<button data-act="tab${tab}" class="meter" style="--ink:${low?'#ff697d':color}">
-    <canvas width="112" height="112" data-icon="${t}"></canvas>
-    <div>${name} <span>›</span><strong>${low?'! ':''}${c.pop} <small>/ ${max}</small></strong></div>
+    <canvas width="336" height="336" data-icon="${t}"></canvas>
+    <div>${name} <span>›</span><strong>${low?'↓ ':''}${c.pop} <small>/ ${max}</small></strong></div>
     <i><em style="width:${Math.min(100,c.pop*100/Math.max(1,max))}%"></em></i></button>`
  }).join('');
  const rate=[['pause','II',0],['normal','×1',1],['fast','×3',3]].map(([a,label,v])=>button(a,label,v===s.speed?'primary':'')).join('');
@@ -219,6 +262,47 @@ function dashboard(c,scroll){
  </div>
  <div class="actions">${button('center','◎  К центру')+button('store','✓  Сохранить','primary')}</div></div>`;
  panorama(sheet.querySelector('.sky canvas'),c);
- for(let el of sheet.querySelectorAll('[data-icon]'))sprite(el.getContext('2d'),+el.dataset.icon,56,112,110);
+ for(let el of sheet.querySelectorAll('[data-icon]'))sprite(el.getContext('2d'),+el.dataset.icon,168,336,330);
  sheet.scrollTop=scroll
+}
+function icon(t){return '<canvas data-icon="'+t+'" width="336" height="336"></canvas>'}
+function face(id){return '<canvas width="152" height="152" data-face="'+((id-1)%8)+'"></canvas>'}
+function linkCard(action,picture,label,hint){
+ return button(action,'<span>'+picture+'</span><div>'+label+'<small>'+hint+'</small></div>›','linkCard')
+}
+function tiles(data){
+ return '<div class="summary">'+data.map(([symbol,label,value])=>'<div><span>'+symbol+'</span><div><small>'+label+'</small><b>'+value+'</b></div></div>').join('')+'</div>'
+}
+function progress(label,n,max){
+ return '<div class="box"><div class="address">'+label+'<b>'+n+' / '+max+'</b></div><div class="track"><div style="width:'+clamp(100*n/Math.max(1,max),0,100)+'%"></div></div></div>'
+}
+function banner(name,t){
+ const pic={jobs:26,council:33,more:12,cards:4,restore:33}[name]||t;
+ const people=name==='jobs'?[1,2,3]:name==='cards'?[2,4]:name==='inspect'?(s.families[selected]||[]).slice(0,3):[];
+ return '<div class="banner">'+icon(name==='council'?35:4)+icon(pic)+icon(name==='jobs'?3:35)+'<div>'+people.map(face).join('')+'</div></div>'
+}
+function room(g,t){
+ const home=BEDS[t],rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+ rect(0,0,1000,450,'#362f55');
+ for(let i=0;i<1000;i+=45)rect(i,0,2,298,'#493859');
+ rect(0,286,1000,164,'#774858');
+ for(let i=290;i<450;i+=30)rect(0,i,1000,3,'#562e48');
+ rect(0,270,1000,18,'#211934');
+ rect(272,20,456,225,'#1c1738');
+ let sky=g.createLinearGradient(0,26,0,200);
+ sky.addColorStop(0,'#262555');sky.addColorStop(1,'#e88d97');
+ rect(282,30,436,200,sky);
+ for(let i=0;i<7;i++)sprite(g,[30,11,13,26][i%4],329+i*57,224,112+i%3*15);
+ for(let i=390;i<=610;i+=110)rect(i,25,9,210,'#2d2041');
+ rect(263,227,474,13,'#936072');
+ for(let i=0;i<3;i++){
+  rect(38,60+i*74,162,10,'#996071');
+  for(let j=0;j<8;j++)rect(45+j*20,24+i*74,15,36,['#68babb','#d8807e','#ffc488'][(i+j)%3])
+ }
+ rect(888,65,8,232,'#23162e');
+ g.save();g.shadowBlur=65;g.shadowColor='#ffc677';rect(842,52,98,58,'#ffcf91');g.restore();
+ rect(306,240,390,95,home?'#af597a':'#704452');
+ rect(294,291,414,47,home?'#fb958e':'#c48673');
+ if(home){rect(335,249,75,47,'#ffc386');rect(582,249,75,47,'#82cfcd')}
+ else sprite(g,t,500,270,140)
 }

@@ -83,7 +83,7 @@ function draw(){
  if(!loaded)return;
  ctx.setTransform(scale,0,0,scale,0,0);
  ctx.fillStyle='#090d21';ctx.fillRect(0,0,width,height);
- let objects=[],rails=[];hits=[];
+ let objects=[],rails=[];hits=[];bubbles=[];bubbleHits=[];
  const z=s.z;
  for(let y=0;y<36;y++)for(let x=0;x<48;x++){
   let [u,v]=point(x,y);
@@ -124,10 +124,11 @@ function draw(){
    sprite(ctx,t,u,v+30*z,w,t===2?x:x+y);
    let pet=({2:10,4:8,32:12,35:15,36:11})[t];
    if(pet&&z>.55)figure(ctx,pet,u+12*z*Math.sin(s.time),v+21*z,15*z);
-   if(!city.online(k)||city.issues[k]?.length){ctx.fillStyle='#c13c61';ctx.beginPath();ctx.arc(u+24*z,v-w*.52,10,0,7);ctx.fill();ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText('!',u+24*z,v-w*.52+5)}
+   let list=problems(k);if(list.length)bubbles.push([k,u,v-w*.63,list]);
   }
   hits.push([k,u,v,w])
  }
+ drawNeeds();
  if(s.month%5===3){ctx.fillStyle='#abc8ff77';for(let i=0;i<80;i++)ctx.fillRect(i*67%width,(i*71+s.time*185)%height,1,7)}
  ctx.fillStyle='rgba(255,209,127,'+(.085*(1-Math.cos(s.time*Math.PI/45)))+')';ctx.fillRect(0,0,width,height)
 }
@@ -135,14 +136,14 @@ function pick(u,v){
  if(panel==='build')return closeMenu();
  let a=((u-width/2)/s.z+s.cx)/128,b=((v-height/2)/s.z+s.cy)/64;
  let x=Math.round(a+b),y=Math.round(b-a),k=x+','+y;
+ if(!tool)for(let [id,X,Y,a,b] of bubbleHits.slice().reverse())if(Math.abs(X-u)<a&&Math.abs(Y-v)<b)return inspect(id);
  if(!tool)for(let [id,X,Y,w] of hits.slice().reverse())if(Math.abs(X-u)<w*.32&&v<Y+10*s.z&&v>Y-w*.53)return inspect(id);
  if(x<0||x>=48||y<0||y>=36)return;
  let t=s.tiles[k];
  if(!tool){if(t)inspect(k);else openMenu('build');return}
  if(tool===5){
   if(k==='0,5'||!t)return notice('Здесь нечего сносить');
-  if(!confirm('Снести «'+TITLES[t]+'»?'))return;
-  s.lost.push(...(s.families[k]||[]));delete s.families[k];delete s.tiles[k];delete s.sites[k];s.cash+=Math.floor(COST[t]/2)
+  selected=k;return openMenu('demolish')
  }else{
   if(t)return notice('Участок занят');
   if(water(x,y)&&![1,31].includes(tool))return notice('Здесь можно построить мост');
@@ -169,3 +170,42 @@ world.onpointermove=e=>{
 world.onpointercancel=e=>touches.delete(e.pointerId);
 world.onpointerup=e=>{if(!moved&&touches.has(e.pointerId))pick(...coords(e));touches.delete(e.pointerId);save()};
 world.onwheel=e=>{e.preventDefault();s.z=clamp(s.z*Math.exp(-e.deltaY*.002),.18,4);dirty=true};
+
+// The map and building sheet share one set of symbols and remedies.
+const needs={
+ 'Нет дороги':['🛣️',1,'Соединить с въездом'],
+ 'Нет света':['⚡',6,'Электростанция'],
+ 'Нет воды':['💧',7,'Водонапорная башня'],
+ 'Нет газа':['🔥',14,'Газовая станция'],
+ 'Далеко за продуктами':['🛒',3,'Магазин в радиусе 4 клеток'],
+ 'Нужна школа':['🎓',8,'Школа в радиусе 6 клеток'],
+ 'Нужен автобус':['🚌',10,'Автостанция рядом'],
+ 'Нет больницы в квартале':['🏥',9,'Построить в этом квартале'],
+ 'Негде отдохнуть':['🌳',4,'Сквер рядом'],
+ 'Нет работы':['💼','jobs','Открыть биржу труда'],
+ 'Дым завода':['🌫️',35,'Посадить лес рядом'],
+ 'Пробки':['🚗',10,'Развить транспорт']
+};
+[15,16,17,18].forEach((t,i)=>needs['Нужны службы • '+TITLES[t]]=[['🚒','🚓','♻️','🚰'][i],t,TITLES[t]]);
+function problems(k){
+ if(s.tiles[k]===1)return city.net.has(k)?[]:['Нет дороги'];
+ return city.issues[k]||(!city.online(k)?['Нет дороги']:[])
+}
+let bubbles=[];
+function drawNeeds(){
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let [k,x,y,list] of bubbles){
+  const count=Math.min(s.z<.7?1:2,list.length),r=clamp(16*s.z,12,20);
+  let w=r*(count*1.72+.38+(list.length>count?1.35:0));
+  let left=x-w/2;
+  ctx.fillStyle='#ffae91';ctx.beginPath();ctx.roundRect(left-2,y-r-2,w+4,r*2+4,r+2);ctx.fill();
+  poly([[x-6,y+r],[x+6,y+r],[x,y+r+7]],'#ffae91');
+  ctx.fillStyle='#fff4df';ctx.beginPath();ctx.roundRect(left,y-r,w,r*2,r);ctx.fill();
+  ctx.fillStyle='#302042';ctx.font=r*1.28+'px system-ui';
+  for(let i=0;i<count;i++)ctx.fillText(needs[list[i]][0],left+r*(1.05+i*1.72),y+1);
+  if(list.length>count){ctx.font='bold '+r*.86+'px system-ui';ctx.fillText('+'+(list.length-count),left+w-r*.82,y)}
+  bubbleHits.push([k,x,y,w/2+5,r+6])
+ }
+ ctx.restore()
+}
+let bubbleHits=[];

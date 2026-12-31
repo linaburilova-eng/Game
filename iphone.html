@@ -1,8 +1,8 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://raw.githubusercontent.com; script-src 'self' 'sha256-tbA2/I3P0t+b7JZ6JS3YZDr7tEut6sbOvX7FtijwDzE=' 'sha256-OZlGbL0Nu0D6llwhmShdwBAEr06NM28N2F5RdIuDZVw=' 'sha256-2n53LGPFGSKkvkWxWhhggQ2C2LJeY1o0q2yU174u+6A=' 'sha256-QJHiPwQiCwemCFSGt0J8qHNeQV67b/j3oCXtY4iJYdE='; style-src 'self' 'unsafe-inline'; img-src https://raw.githubusercontent.com 'self' data:; object-src 'none'">
-<title>Тихая излучина · 5</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://raw.githubusercontent.com; script-src 'self' 'sha256-xFJXXaf54ySKl1J/i1r26XFA+AFQtiCRTjjfESE2O6g=' 'sha256-OZlGbL0Nu0D6llwhmShdwBAEr06NM28N2F5RdIuDZVw=' 'sha256-jxijCtbgfgW7eUr4EJubQe6EzPfH16KA1+HS8v2Mq7o=' 'sha256-QJHiPwQiCwemCFSGt0J8qHNeQV67b/j3oCXtY4iJYdE='; style-src 'self' 'unsafe-inline'; img-src https://raw.githubusercontent.com 'self' data:; object-src 'none'">
+<title>Тихая излучина · 6</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#f7f6ff;background:#101528;font:16px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
@@ -77,6 +77,42 @@ main:has(.catalog:not([hidden])) footer,main:has(.catalog:not([hidden])) #tool{v
 .money .tempo{border-top:1px solid #383e58;padding-top:7px;margin-top:7px}
 .actions{margin-top:10px}.actions button{flex:1;padding:5px;font-size:15px}
 @media(max-width:355px){.meter{font-size:12px}.meter strong{font-size:15px}.meter small{font-size:12px}}
+#sheet.visual{background:linear-gradient(160deg,#191932,#0c1026 70%);padding:0 14px 28px}
+.visual h2{background:#15172fef;backdrop-filter:blur(12px);padding:7px 0}
+.visual h2 button{font-size:24px;padding:3px;width:44px}
+.banner{height:142px;overflow:hidden;border-radius:20px;position:relative;background:radial-gradient(circle at 75% 23%,#fff5cd 0 14px,#ffa68055 15px,transparent 45px),linear-gradient(#29245b,#994c92 62%,#29234a 63%,#171633);margin-bottom:12px}
+.banner>canvas{position:absolute;width:37%;max-width:140px;bottom:-18%;left:0;filter:drop-shadow(0 3px 6px #0e092c)}
+.banner>canvas:nth-child(2){left:50%;transform:translateX(-50%);width:48%;max-width:162px;bottom:-14%;z-index:1}
+.banner>canvas:nth-child(3){left:auto;right:0}
+.banner>div{position:absolute;bottom:2px;right:8px;z-index:2;display:flex}
+.banner>div canvas{width:53px;margin-left:-20px;filter:drop-shadow(0 2px 3px #100920)}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.summary>div,.box,.visual p,.visual .item,.linkCard,.faces>div{background:linear-gradient(130deg,#282c51,#1a1e39);border:1px solid #393f66;border-radius:17px;padding:12px}
+.summary>div,.visual p,.linkCard{display:flex;align-items:center;gap:9px}
+.summary>div:nth-child(2n){background:linear-gradient(130deg,#273b53,#1a2039)}
+.summary span,.linkCard span{font-size:27px}
+.summary small,.linkCard small{display:block;font-weight:450;font-size:13px}
+.summary b{font-size:20px}
+.box,.visual p,.linkCard,.visual .full{margin:9px 0}
+.address{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#d4d7f4;font-size:15px}
+.address b{white-space:nowrap}
+.track{height:8px;border-radius:6px;background:#090e25;margin-top:10px}
+.track div{height:100%;border-radius:6px;background:linear-gradient(90deg,#659cff,#75ffdb)}
+.visual .row button{flex:1;padding:7px;font-size:15px}
+.visual h3{font-size:16px;color:#ffdfb4;margin:16px 0 8px}
+.visual .full,.visual select,.linkCard{width:100%}
+.visual select{margin:4px 0;background:#11162c}
+.linkCard{text-align:left;padding:8px 12px}
+.linkCard div{flex:1}.linkCard span{width:52px;text-align:center}.linkCard canvas,.visual p canvas{width:52px;vertical-align:middle}
+.faces{display:flex;gap:7px;overflow-x:auto}
+.faces>div{text-align:center;white-space:nowrap;font-size:13px}
+.faces canvas{display:block;width:68px;margin:auto}
+.gestures{text-align:center;font-size:14px;color:#d6dbfa;padding:10px 0}
+.visual .danger{color:#ffa4bd;background:#47243e}
+.lot.recommended{border:2px solid #8affe5;background:#29455a}
+.visual #scene{border-radius:18px}
+.visual.wide .row,.visual.wide p{max-width:800px;margin:8px auto}
+@media(max-width:365px){.summary>div{padding:8px;gap:5px}.summary span{font-size:21px}}
 </style></head><body>
 <main><header id="stats"></header><div id="map"><canvas id="world"></canvas><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><footer><button class="primary" aria-label="Строить" data-act="build">🔨️</button><button aria-label="Город" data-act="city">🏙️</button><button aria-label="Работа" data-act="jobs">💼️</button><button aria-label="Совет" data-act="council">🏛️</button><button aria-label="Ещё" data-act="more">⚙️</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div></main>
 <input type="file" id="backup" accept=".json,application/json" hidden><script src="data.js"></script><script src="game.js"></script><script src="view.js"></script><script src="ui.js"></script></body></html>
