@@ -2,7 +2,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'">
-<title>Тихая излучина · 3</title>
+<title>Тихая излучина · 4</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#f7f6ff;background:#101528;font:16px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
@@ -28,6 +28,27 @@ p{line-height:1.45}small{font-size:14px;color:#b9c9e2}
 #alert{position:fixed;inset:40% 10% auto;text-align:center;background:#631b32;padding:15px;border-radius:12px;pointer-events:none}
 @media(max-width:580px){header,footer{gap:3px;padding:5px 3px}button{padding:7px;font-size:15px}header b{font-size:16px}header span{font-size:13px}header span:nth-child(4){display:none}footer button{font-size:14px;padding:6px 3px}}
 @media(max-height:350px){header span b{display:inline;margin-left:4px}header,footer{padding:2px 6px}}
+header,footer{position:absolute;z-index:1;left:8px;right:8px;background:none;padding:0;pointer-events:none}
+header{top:8px}footer{bottom:9px;justify-content:center;gap:8px}
+header button,footer button,.rail button,.caption button,#tool{pointer-events:auto;background:linear-gradient(#364369,#17213e);border:1px solid #66749b;box-shadow:0 3px 8px #05071988,inset 0 1px #ffffff30;border-radius:16px}
+header button,footer button,.rail button{font-size:23px;padding:0;width:46px;flex:none}
+footer .primary,.rail [aria-pressed=true]{background:linear-gradient(#8cfde1,#24bfb8);border-color:#b3fff2;color:#12333d}
+footer .primary{order:1;width:64px;margin-left:10px}
+header span,header span:nth-child(4){display:flex;align-items:center;gap:5px;font-size:17px;padding:7px 9px;border-radius:14px;background:#0b1029e8;border:1px solid #465277}
+header span:first-child{margin-right:auto}header span:last-of-type{margin-left:auto}header span:last-of-type b{color:#ffd884}
+header b{font-size:16px;color:white}header button{font-size:16px}
+#tip{top:58px;font-size:13px}#tool{bottom:66px}#sheet{z-index:3}
+#sheet.catalog{top:auto;width:100%;padding:0 0 6px;background:linear-gradient(#182342f5,#0b1028);border-radius:20px 20px 0 0;border-top:1px solid #768aba}
+.rail,.lots{display:flex;overflow-x:auto;gap:6px;padding:4px 8px;scrollbar-width:none;justify-content:safe center}
+.rail button{flex:1;min-width:44px;max-width:65px}
+.caption{text-align:center;font-size:15px;line-height:32px;font-weight:650;color:#a6fcec;position:relative}
+.caption button{position:absolute;right:6px;top:-3px;font-size:24px;padding:0;width:42px;min-height:38px;z-index:1}
+.lot{flex:none;width:119px;padding:3px;display:grid;place-items:center;background:radial-gradient(ellipse at top,#394d78,#1b2242);border:1px solid #48547e;font-size:14px}
+.lot canvas{width:85px;height:85px;pointer-events:none}.lot strong{display:grid;align-items:center;line-height:16px;height:32px}
+.lot:disabled canvas{filter:grayscale(1)}.lot:disabled{opacity:.8}.lot:disabled b{color:#bfc7db}
+main:has(.catalog:not([hidden])) footer,main:has(.catalog:not([hidden])) #tool{visibility:hidden}
+@media(max-height:460px){.lot canvas{width:58px;height:58px}.lot{width:114px}.rail,.lots{padding-block:2px}.caption{line-height:26px}}
+@media(max-width:450px){header span,header span:nth-child(4){padding:6px 4px;gap:2px;font-size:14px}header b{font-size:14px}header{flex-wrap:wrap}header span:first-child{margin:0}}
 </style>
-<main><header id="stats"></header><div id="map"><canvas id="world"></canvas><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><footer><button class="primary" data-act="build">Строить</button><button data-act="city">Город</button><button data-act="jobs">Работа</button><button data-act="council">Совет</button><button data-act="more">Ещё</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div></main>
+<main><header id="stats"></header><div id="map"><canvas id="world"></canvas><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><footer><button class="primary" aria-label="Строить" data-act="build">🔨️</button><button aria-label="Город" data-act="city">🏙️</button><button aria-label="Работа" data-act="jobs">💼️</button><button aria-label="Совет" data-act="council">🏛️</button><button aria-label="Ещё" data-act="more">⚙️</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div></main>
 <input type="file" id="backup" accept=".json,application/json" hidden><script src="data.js"></script><script src="game.js"></script><script src="view.js"></script><script src="ui.js"></script></html>

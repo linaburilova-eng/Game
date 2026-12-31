@@ -16,7 +16,7 @@ function sprite(g,t,x,y,w,n=0){
  else if(t>=15&&t<=30){i=t-15;image=images.metro;cols=4}
  else if([13,3,4].includes(t)){i=t===13?n%3:t===3?3+n%2:5;image=images.night;cols=3;sy=i<3?0:520;sh=i<3?516:504}
  else if(t===1||t===31||t===5||t===14){
-  g.font='bold '+w*.33+'px system-ui';g.fillStyle='#ffcb74';g.textAlign='center';g.fillText(({1:'🛣',31:'🛤',5:'×',14:'ГАЗ'})[t],x,y-w*.15);return
+  g.font='bold '+w*.33+'px system-ui';g.fillStyle='#ffcb74';g.textAlign='center';g.fillText(({1:'🛣',31:'🛤',5:'×',14:'🔥'})[t],x,y-w*.15);return
  }else{image=images.district;i=({2:n%2,11:2,6:3,7:4,8:5,9:6,10:7,12:8})[t];cols=3;sy=[0,418,828][i/3|0];sh=[416,406,410][i/3|0]}
  let sw=image.width/cols;
  g.drawImage(image,i%cols*sw,sy??Math.floor(i/cols)*sw,sw-1,sh||sw-1,x-w/2,y-w,w,w)
@@ -30,11 +30,40 @@ function poly(points,fill){
 }
 function diamond(x,y,r,color){poly([[x-r,y],[x,y-r/2],[x+r,y],[x,y+r/2]],color)}
 function point(x,y){return [width/2+(64*(x-y)-s.cx)*s.z,height/2+(32*(x+y)-s.cy)*s.z]}
+function traffic(objects,z){
+ // Sample across all districts, independent of the camera position.
+ let step=Math.max(1,Math.ceil(city.pop/220)),n=0;
+ for(let home of city.homes)for(let id of s.families[home]){
+  if(n++%step)continue;
+  let trip=journey(id,home);
+  if(trip.at!=='street')continue;
+  let {x,y,dx,dy,drive}=trip,[u,v]=point(x,y);
+  if(u< -40||v< -40||u>width+40||v>height+40)continue;
+  let lane=(drive?4:12)*z;
+  objects.push([x,y,null,0,u-(dx+dy)*lane,v+(dx-dy)*lane*.5,{id,dx,dy,drive}])
+ }
+}
+function traveler({id,dx,dy,drive},u,v,z){
+ let dir=dx-dy;
+ ctx.save();ctx.translate(u,v);ctx.scale(z,z);
+ if(!drive){
+  ctx.scale(dir<0?-1:1,1);
+  figure(ctx,(id-1)%8,0,2+Math.sin(s.time*13+id)*.9,21)
+ }else{
+  ctx.rotate(Math.atan2(dy+dx,2*dir));
+  if(city.count(10)&&id%6===0)ctx.scale(1.6,1.15);
+  ctx.fillStyle=['#ffc262','#f4779a','#56dedb','#b0afff'][id%4];
+  ctx.fillRect(-10,-5,20,10);ctx.fillStyle='#192647';ctx.fillRect(-7,-4,12,8);
+  ctx.fillStyle='#a5d9fa';ctx.fillRect(2,-3,3,6);
+  ctx.fillStyle='#fff5ae';ctx.fillRect(8,-4,2,3);ctx.fillRect(8,1,2,3)
+ }
+ ctx.restore()
+}
 function draw(){
  if(!loaded)return;
  ctx.setTransform(scale,0,0,scale,0,0);
  ctx.fillStyle='#090d21';ctx.fillRect(0,0,width,height);
- let objects=[],roads=[],rails=[];hits=[];
+ let objects=[],rails=[];hits=[];
  const z=s.z;
  for(let y=0;y<36;y++)for(let x=0;x<48;x++){
   let [u,v]=point(x,y);
@@ -52,21 +81,22 @@ function draw(){
     for(let shift of t===1?[0]:[-4,4]){
      ctx.beginPath();ctx.moveTo(u+dx*(shift?0:.19),v+shift*z+dy*(shift?0:.19));ctx.lineTo(u+dx*(shift?.51:.34),v+shift*z+dy*(shift?.51:.34));ctx.stroke()
     }
-    if(a+b>0)(t===1?roads:rails).push([u,v,dx,dy])
+    if(t===31&&a+b>0)rails.push([u,v,dx,dy])
    }
    if(x%2===0&&z>.45){ctx.fillStyle='#141630';ctx.fillRect(u-30*z,v-10*z,2*z,24*z);ctx.fillStyle='#ffcc86';ctx.beginPath();ctx.arc(u-29*z,v-10*z,2.7*z,0,7);ctx.fill()}
   }else if(t)objects.push([x,y,k,t,u,v])
  }
- for(let [list,isRail] of [[roads,false],[rails,true]])list.forEach(([u,v,dx,dy],i)=>{
-  let f=1-Math.abs(1-(s.time*(1-city.congestion/120)*.68+i*.62)%2);
-  if(!isRail&&z>.45&&i<city.pop)figure(ctx,((city.people[i]||1)-1)%8,u+dx*(1-f),v+dy*(1-f)+15*z,17*z);
-  if(!isRail&&i%3)return;
+ rails.forEach(([u,v,dx,dy],i)=>{
+  let f=1-Math.abs(1-(s.time*.68+i*.62)%2);
   ctx.save();ctx.translate(u+dx*f,v+dy*f);ctx.rotate(Math.atan2(dy,dx));ctx.scale(z,z);
-  let w=isRail||city.count(10)&&i%6===0?32:17;
-  ctx.fillStyle=w>20?'#51e5da':i%2?'#ffbf57':'#ec7b91';ctx.fillRect(-w/2,-5,w,10);
+  let w=32;
+  ctx.fillStyle='#51e5da';ctx.fillRect(-w/2,-5,w,10);
   ctx.fillStyle='#20253b';ctx.fillRect(-w/2+3,-4,w-6,8);ctx.fillStyle='#fff9bd';ctx.fillRect(w/2-2,-4,2,8);ctx.restore()
  });
- for(let [x,y,k,t,u,v] of objects){
+ traffic(objects,z);
+ objects.sort((a,b)=>a[5]-b[5]);
+ for(let [x,y,k,t,u,v,actor] of objects){
+  if(actor){traveler(actor,u,v,z);continue}
   let w=(t===11?176:t===2?145:t===13?154:128)*z;
   if(s.sites[k]){
    diamond(u,v,54*z,'#814c44');ctx.fillStyle='#ffdfa8';ctx.textAlign='center';ctx.font='bold 16px system-ui';ctx.fillText(Math.ceil(s.sites[k])+' с',u,v+4)
@@ -82,6 +112,7 @@ function draw(){
  ctx.fillStyle='rgba(255,209,127,'+(.085*(1-Math.cos(s.time*Math.PI/45)))+')';ctx.fillRect(0,0,width,height)
 }
 function pick(u,v){
+ if(panel==='build')return closeMenu();
  let a=((u-width/2)/s.z+s.cx)/128,b=((v-height/2)/s.z+s.cy)/64;
  let x=Math.round(a+b),y=Math.round(b-a),k=x+','+y;
  if(!tool)for(let [id,X,Y,w] of hits.slice().reverse())if(Math.abs(X-u)<w*.32&&v<Y+10*s.z&&v>Y-w*.53)return inspect(id);

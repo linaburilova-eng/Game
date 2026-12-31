@@ -6,7 +6,7 @@ const signed=n=>(n>0?'+':'')+n;
 function notice(t){$('tip').textContent=t;clearTimeout(toast);toast=setTimeout(()=>{toast=null;stats()},2900)}
 function stats(){
  const c=city;
- let html=[['Казна',s.cash+' ₽'],['В месяц',signed(c.profit)],['Жители',c.pop],['На работе',c.employed+'/'+c.jobs],['Радость',c.mood+'%']].map(([a,b])=>'<span>'+a+' <b>'+b+'</b></span>').join('')+button('speed',s.speed?'×'+s.speed:'▶');
+ let html=[['👥',c.pop,'Жители'],['😊',c.mood+'%','Настроение'],['🪙',s.cash+' ₽','Казна']].map(([icon,n,title])=>'<span aria-label="'+title+' '+n+'">'+icon+'<b>'+n+'</b></span>').join('')+button('speed',s.speed?'×'+s.speed:'▶');
  if($('stats').innerHTML!==html)$('stats').innerHTML=html;
  if(!toast)$('tip').textContent='Мес. '+s.month+'  ·  '+(s.speed?(c.pop>c.employed?'Без работы '+(c.pop-c.employed):c.pop>=Math.min(...c.utilities)?'Нужны ресурсы':c.pop>=c.capacity?'Нужно жильё':'Цель '+([...new Set(UNLOCK)].sort((a,b)=>a-b).find(n=>n>s.peak)||1000*(1+Math.floor(s.peak/1000)))):'Пауза');
  $('tool').hidden=!tool;if(tool)$('tool').textContent=TITLES[tool]+'  '+COST[tool]+' ₽    ×'
@@ -17,14 +17,8 @@ function inspect(k){selected=k;page=0;openMenu('inspect')}
 function openMenu(name){
  let c=city,title='',body='',t=s.tiles[selected],scroll=panel===name?sheet.scrollTop:0;
  panel=name;sheet.hidden=false;sheet.className=name==='scene'?'wide':'';
- if(name==='build'){
-  title='Строительство';
-  body='<select id="group" style="width:100%">'+['Кварталы','Службы','Городская среда','Бизнес и досуг','Жильё','Долина','Хозяйство'].map((a,i)=>'<option value="'+i+'" '+(category===i?'selected':'')+'>'+a+'</option>').join('')+'</select>';
-  for(let i of GROUPS[category]){
-   let locked=s.peak<UNLOCK[i];
-   body+='<button class="item" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="112" height="112" style="width:52px" data-icon="'+i+'"></canvas><span>'+TITLES[i]+'<small>'+(locked?'От '+UNLOCK[i]+' жителей':HELP[i]+(TIME[i]?' · '+TIME[i]+' с':''))+'</small></span><b>'+COST[i]+' ₽</b></button>'
-  }
- }else if(name==='city'){
+ if(name==='build'){clearTimeout(toast);toast=null;stats();return catalog()}
+ if(name==='city'){
   title='Город · месяц '+s.month;
   body=row(button('pause','Пауза')+button('normal','×1')+button('fast','×3'))+'<p>Жильё '+c.pop+' / '+c.capacity+' · Пробки '+c.congestion+'%</p>'+
   ['Электричество','Вода','Газ'].map((n,i)=>'<p>'+n+' <b>'+c.pop+' / '+c.utilities[i]+'</b></p>').join('')+
@@ -96,11 +90,32 @@ function scene(){
   if(bar&&i===Math.floor(time)%2){g.fillStyle='#fffaee';g.font='44px system-ui';g.fillText('•••',x-24,175)}
  })
 }
-document.onchange=e=>{if(e.target.id==='group'){category=+e.target.value;sheet.scrollTop=0;openMenu('build')}};
+const shelves=[
+ ['🛣️','Дороги и транспорт',[1,31,10,25,5]],
+ ['🏡','Жильё',[2,27,28,29,13,11,30]],
+ ['🏪','Коммерческие здания',[3,38,20,34,22,26]],
+ ['🌳','Парки и досуг',[4,24,36,35,21,12]],
+ ['🏥','Городские службы',[8,9,15,16,23,33]],
+ ['⚡','Коммуникации',[6,7,14,40,17,18]],
+ ['🌾','Производство',[32,37,39,19]]
+];
+function catalog(){
+ sheet.className='catalog';
+ let [,title,types]=shelves[category];
+ let tabs=shelves.map(([symbol,name],i)=>'<button data-act="tab'+i+'" aria-label="'+name+'" aria-pressed="'+(i===category)+'">'+symbol+'</button>').join('');
+ let cards=types.map(i=>{
+  let locked=s.peak<UNLOCK[i];
+  return '<button class="lot" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="180" height="180" data-icon="'+i+'"></canvas><strong>'+TITLES[i]+'</strong><b>'+(locked?'🔒 '+UNLOCK[i]+' 👥':i===5?'↩ 50%':COST[i]+' ₽')+'</b></button>'
+ }).join('');
+ sheet.innerHTML='<div class="rail">'+tabs+'</div><div class="caption">'+title+'<button aria-label="Закрыть" data-act="close">×</button></div><div class="lots">'+cards+'</div>';
+ for(let el of sheet.querySelectorAll('canvas'))sprite(el.getContext('2d'),+el.dataset.icon,90,178,176);
+ sheet.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})
+}
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a||!loaded)return;
  if(a==='close')return closeMenu();
- if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();return stats()}
+ if(a.startsWith('tab')){category=+a.slice(3);return catalog()}
+ if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();notice(HELP[tool]);return stats()}
  if(a.startsWith('policy'))s.policy=+a.slice(6);
  else switch(a){
   case 'speed':s.speed=({0:1,1:3,3:0})[s.speed];break;
