@@ -83,6 +83,8 @@ function evaluate(){
  }
  let sheltered=Math.min(s.lost.length,count(23)*60),mood=Math.round((total+40*sheltered)/Math.max(1,pop));
  city={active,net,online,homes,people,pop,capacity,workers,jobs,employed,wait,cost,places,issues,happy,utilities,mood,profit,count,near,trade,food,demand,pollution,income,congestion,sheltered};
+ city.outings=[4,24,20,21,34,38,12,36,35,3].flatMap(t=>places[t]||[]).filter(k=>adj(k).some(q=>net.has(q)));
+ refreshRoutes()
 }
 function month(){
  let c=city;s.cash+=c.profit;s.month++;
@@ -113,12 +115,66 @@ function tick(delta){
  if(Math.floor(old/10)!==Math.floor(s.time/10)){month();changed=true}
  if(changed||Math.floor(old/3)!==Math.floor(s.time/3))save()
 }
-function locationOf(id,home){
- let slot=Math.floor(s.time/15),phase=slot%6,job=s.contracts[id];
- if(job&&(s.tiles[job]===34?[0,5]:[2,3]).includes(phase))return job;
- if(phase===1||(slot+id)%7===0)return home;
- if((slot+id)%6===0)return 'street';
- let venues=([0,5].includes(phase)?[34,20,21,4]:[4,36,35,38,3,12,24]).flatMap(t=>city.places[t]||[]).filter(k=>s.tiles[k]!==34||city.workers[k]);
- return venues[(slot+id+Math.floor(id/8))%venues.length]||home
+// Cache connected paths until the road network or available destinations change.
+let paths=new Map(),plans=new Map(),layout='';
+function refreshRoutes(){
+ const next=city.active.map(k=>k+':'+s.tiles[k]).join(';');
+ if(next!==layout){layout=next;paths.clear();plans.clear()}
 }
+function route(a,b){
+ const key=a+'>'+b;
+ if(paths.has(key))return paths.get(key);
+ const queue=adj(a).filter(k=>city.net.has(k)),ends=adj(b);
+ const parent=new Map(queue.map(k=>[k,null]));
+ let path=[];
+ for(let k of queue){
+  if(ends.includes(k)){
+   for(let q=k;q;q=parent.get(q))path.push(xy(q));
+   path.reverse();break
+  }
+  for(let q of adj(k))if(city.net.has(q)&&!parent.has(q)){
+   parent.set(q,k);queue.push(q)
+  }
+ }
+ paths.set(key,path);return path
+}
+function itinerary(id,home){
+ let job=s.contracts[id],plan=plans.get(id);
+ if(plan&&plan.home===home&&plan.job===job)return plan;
+ let visits=city.outings,stops=[home];
+ if(job&&route(home,job).length)stops.push(job);
+ for(let i=0;i<visits.length;i++){
+  let k=visits[(id*7+i)%visits.length];
+  if(k!==job&&k!==home&&route(home,k).length){stops.push(k);break}
+ }
+ stops.push(home);
+ let legs=[],duration=0,car=id%3===0;
+ for(let i=1;i<stops.length;i++){
+  let from=stops[i-1],to=stops[i];
+  if(from===to)continue;
+  const road=route(from,to);
+  if(!road.length)continue;
+  let points=[xy(from),...road,xy(to)];
+  let travel=(points.length-1)*(car ? .46 : 1.24);
+  let wait=to===job?5:to===home?3:2;
+  legs.push({from,to,points,travel,start:duration});
+  duration+=travel+wait
+ }
+ plan={home,job,legs,duration,car};plans.set(id,plan);return plan
+}
+function journey(id,home){
+ let {legs,duration,car}=itinerary(id,home);
+ let time=(s.time+id*3.71)%duration;
+ for(let i=legs.length-1;i>=0;i--){
+  let {points,start,travel,to}=legs[i];
+  if(time<start)continue;
+  if(time>=start+travel)return {at:to};
+  let pos=(time-start)/travel*(points.length-1),j=Math.floor(pos),f=pos-j;
+  let [x,y]=points[j],[a,b]=points[j+1];
+  let dx=a-x,dy=b-y;
+  return {at:'street',x:x+dx*f,y:y+dy*f,dx,dy,drive:car&&j>0&&j<points.length-2}
+ }
+ return {at:home}
+}
+function locationOf(id,home){return journey(id,home).at}
 evaluate();
