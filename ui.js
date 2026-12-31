@@ -18,12 +18,8 @@ function openMenu(name){
  let c=city,title='',body='',t=s.tiles[selected],scroll=panel===name?sheet.scrollTop:0;
  panel=name;sheet.hidden=false;sheet.className=name==='scene'?'wide':'';
  if(name==='build'){clearTimeout(toast);toast=null;stats();return catalog()}
- if(name==='city'){
-  title='Город · месяц '+s.month;
-  body=row(button('pause','Пауза')+button('normal','×1')+button('fast','×3'))+'<p>Жильё '+c.pop+' / '+c.capacity+' · Пробки '+c.congestion+'%</p>'+
-  ['Электричество','Вода','Газ'].map((n,i)=>'<p>'+n+' <b>'+c.pop+' / '+c.utilities[i]+'</b></p>').join('')+
-  '<p>Налоги '+c.income+' ₽ · Расходы '+c.cost+' ₽<br>Торговля '+signed(c.trade)+' ₽</p>'+row(button('minus','−')+'Налог '+s.tax+'%'+button('plus','+'))+row(button('store','Сохранить','primary')+button('center','К центру'))
- }else if(name==='jobs'){
+ if(name==='city')return dashboard(c,scroll);
+ if(name==='jobs'){
   title='Работа';
   let pool=transfer?Object.keys(s.contracts):c.wait,places=Object.keys(c.workers).filter(k=>c.workers[k]<WORK[s.tiles[k]]);
   body='<p>Без работы <b>'+ (c.pop-c.employed)+'</b> · Вакансий <b>'+(c.jobs-c.employed)+'</b></p>'+row(button('auto','Автонайм '+(s.manual?'выкл':'вкл'))+button('all','Нанять всех'))+button('transfer',transfer?'К соискателям':'Перевести сотрудника');
@@ -114,7 +110,7 @@ function catalog(){
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a||!loaded)return;
  if(a==='close')return closeMenu();
- if(a.startsWith('tab')){category=+a.slice(3);return catalog()}
+ if(a.startsWith('tab')){category=+a.slice(3);return openMenu("build")}
  if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();notice(HELP[tool]);return stats()}
  if(a.startsWith('policy'))s.policy=+a.slice(6);
  else switch(a){
@@ -171,3 +167,58 @@ $('backup').onchange=async e=>{
  }catch{s=previous;evaluate();closeMenu();notice('Файл не подходит. Город не изменён')}
  finally{e.target.value=''}
 };
+function panorama(el,c){
+ const g=el.getContext('2d');
+ g.scale(2,2);
+ for(let i=0;i<80;i++){
+  g.fillStyle=i%4?'#fff9':'#ffb0dd';g.fillRect(i*137%400,i*i*13%86,1.3,1.3)
+ }
+ g.shadowColor='#ffe2ab';g.shadowBlur=30;g.fillStyle='#ffedcd';
+ g.beginPath();g.arc(303,43,21,0,7);g.fill();g.shadowBlur=0;
+ for(let i=0;i<36;i++){
+  let h=16+i*29%51;
+  g.fillStyle=i%2?'#383066':'#282555';g.fillRect(i*12,114-h,14,h);
+  for(let j=0;j<h-5;j+=6){
+   g.fillStyle=(j+i)%3?'#9282ca':'#ffb778';g.fillRect(i*12+4,118-h+j,3,2)
+  }
+ }
+ const blocks=c.active.map(k=>s.tiles[k]).filter(t=>![1,31,35,36].includes(t));
+ for(let i=0;i<9;i++){
+  let t=blocks[i%blocks.length]||35;
+  sprite(g,t,i*53-12,139+(i%2)*18,106,i)
+ }
+}
+function dashboard(c,scroll){
+ sheet.className='overview';
+ const services=[
+  ['Жильё',2,c.capacity,'#ff93b9',1],['Энергия',6,c.utilities[0],'#ffd166',5],
+  ['Вода',7,c.utilities[1],'#60ccff',5],['Газ',14,c.utilities[2],'#b598ff',5]
+ ];
+ const meters=services.map(([name,t,max,color,tab])=>{
+  let low=c.pop>max;
+  return `<button data-act="tab${tab}" class="meter" style="--ink:${low?'#ff697d':color}">
+    <canvas width="112" height="112" data-icon="${t}"></canvas>
+    <div>${name} <span>›</span><strong>${low?'! ':''}${c.pop} <small>/ ${max}</small></strong></div>
+    <i><em style="width:${Math.min(100,c.pop*100/Math.max(1,max))}%"></em></i></button>`
+ }).join('');
+ const rate=[['pause','II',0],['normal','×1',1],['fast','×3',3]].map(([a,label,v])=>button(a,label,v===s.speed?'primary':'')).join('');
+ const ledger=[['Налоги',c.income,'#67f0cd'],['Торговля',c.trade,'#81baff'],['Расходы',-c.cost,'#ff91ac']];
+ const total=Math.max(1,...ledger.map(r=>Math.abs(r[1])));
+ sheet.innerHTML=`
+ <div class="sky"><canvas width="800" height="316"></canvas>
+ <div class="skyName">Тихая излучина<small>Месяц ${s.month}</small></div>
+ <button data-act="close" aria-label="Закрыть">×</button>
+ <div class="strip"><span>👥 ${c.pop}</span><span>😊 ${c.mood}%</span><span>🪙 ${s.cash} ₽</span></div></div>
+ <div class="dash">
+ <div class="tempo"><span>🚗 Пробки <b>${c.congestion}%</b></span>${rate}</div>
+ <div class="meters">${meters}</div>
+ <div class="money">
+ <div class="headline">За месяц <b style="color:${c.profit<0?'#ff91ac':'#67f0cd'}">${signed(c.profit)} ₽</b></div>
+ ${ledger.map(([label,n,color])=>`<div class="entry" style="--ink:${color}">${label}<i><em style="width:${Math.abs(n)*100/total}%"></em></i><strong>${signed(n)} ₽</strong></div>`).join('')}
+ <div class="tempo"><span>Ставка налога</span>${button('minus','−')}<strong>${s.tax}%</strong>${button('plus','+')}</div>
+ </div>
+ <div class="actions">${button('center','◎  К центру')+button('store','✓  Сохранить','primary')}</div></div>`;
+ panorama(sheet.querySelector('.sky canvas'),c);
+ for(let el of sheet.querySelectorAll('[data-icon]'))sprite(el.getContext('2d'),+el.dataset.icon,56,112,110);
+ sheet.scrollTop=scroll
+}

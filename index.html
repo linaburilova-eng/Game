@@ -2,7 +2,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'">
-<title>Тихая излучина · 4</title>
+<title>Тихая излучина · 5</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#f7f6ff;background:#101528;font:16px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
@@ -49,6 +49,34 @@ header b{font-size:16px;color:white}header button{font-size:16px}
 main:has(.catalog:not([hidden])) footer,main:has(.catalog:not([hidden])) #tool{visibility:hidden}
 @media(max-height:460px){.lot canvas{width:58px;height:58px}.lot{width:114px}.rail,.lots{padding-block:2px}.caption{line-height:26px}}
 @media(max-width:450px){header span,header span:nth-child(4){padding:6px 4px;gap:2px;font-size:14px}header b{font-size:14px}header{flex-wrap:wrap}header span:first-child{margin:0}}
+#sheet.overview{padding:0;background:#0d1026}
+.sky{position:relative;background:linear-gradient(170deg,#161739 5%,#553985 40%,#fa8896 70%,#1b1638);isolation:isolate}
+.sky canvas{width:100%;display:block}
+.sky:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 50%,#0d1026 99%);pointer-events:none}
+.skyName,.sky button,.strip{position:absolute;z-index:1}
+.skyName{left:16px;top:12px;font-size:21px;font-weight:800;text-shadow:0 2px 6px #151428}
+.skyName small{display:block;color:#ffdfbf;font-weight:600;margin-top:3px}
+.sky button{top:9px;right:10px;font-size:26px;background:#11132bbf;border:1px solid #ffffff40}
+.strip{bottom:0;left:8px;right:8px;display:flex;justify-content:space-around;font-size:16px;font-weight:700;text-shadow:0 2px 4px #000}
+.dash{padding:6px 12px 15px}
+.tempo,.headline,.actions{display:flex;align-items:center;gap:6px}
+.tempo span{margin-right:auto;font-size:14px;color:#d0d6ee}
+.tempo button{padding:0;min-width:44px}
+.tempo strong{min-width:44px;text-align:center}
+.meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
+.meter,.money{background:#1b203d;border:1px solid #353d60;border-radius:18px}
+.meter{display:grid;grid-template-columns:42% 58%;align-items:center;text-align:left;padding:6px 9px 12px;background:radial-gradient(ellipse at left bottom,color-mix(in srgb,var(--ink) 22%,#161830),#1a1e39 85%);font-size:14px}
+.meter canvas{width:100%;filter:drop-shadow(0 3px 4px #0e1028)}
+.meter span{float:right;color:var(--ink)}.meter strong{display:block;font-size:18px;color:var(--ink)}
+.overview i{height:7px;background:#080e26;border-radius:8px;display:block}
+.meter i{grid-column:1/-1;margin-top:4px}
+.overview em{display:block;height:100%;border-radius:8px;background:var(--ink);box-shadow:0 0 9px color-mix(in srgb,var(--ink) 40%,transparent)}
+.money{padding:10px 13px}.headline{justify-content:space-between;font-size:17px;font-weight:700;margin-bottom:5px}.headline b{font-size:21px}
+.entry{display:grid;grid-template-columns:80px 1fr 74px;align-items:center;font-size:14px;min-height:26px;color:#dce1fc}
+.entry strong{text-align:right;color:var(--ink)}
+.money .tempo{border-top:1px solid #383e58;padding-top:7px;margin-top:7px}
+.actions{margin-top:10px}.actions button{flex:1;padding:5px;font-size:15px}
+@media(max-width:355px){.meter{font-size:12px}.meter strong{font-size:15px}.meter small{font-size:12px}}
 </style>
 <main><header id="stats"></header><div id="map"><canvas id="world"></canvas><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><footer><button class="primary" aria-label="Строить" data-act="build">🔨️</button><button aria-label="Город" data-act="city">🏙️</button><button aria-label="Работа" data-act="jobs">💼️</button><button aria-label="Совет" data-act="council">🏛️</button><button aria-label="Ещё" data-act="more">⚙️</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div></main>
 <input type="file" id="backup" accept=".json,application/json" hidden><script src="data.js"></script><script src="game.js"></script><script src="view.js"></script><script src="ui.js"></script></html>
