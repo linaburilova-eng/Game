@@ -38,6 +38,46 @@ function save(){
 }
 function report(t){s.news.unshift('Месяц '+s.month+' · '+t);s.news.length=Math.min(8,s.news.length)}
 let city;
+// Fixed posts per workplace. Existing contracts keep their roles across hires and saves.
+const specialties={
+ 3:'Кассир,Кладовщик,Грузчик,Охранник,Разнорабочий',4:'Садовник',
+ 6:'Электрик,Механик',7:'Водопроводчик,Лаборант',8:'Педагог,Повар,Психолог,Завхоз',9:'Медсестра,Хирург,Санитар,Лаборант',
+ 10:'Механик,Диспетчер',12:'Механик,Кассир',14:'Инженер,Слесарь',15:'Водитель,Спасатель',16:'Патрульный,Следователь',
+ 17:'Сортировщик,Разнорабочий',18:'Лаборант,Слесарь',19:'Сварщик,Токарь,Разнорабочий',20:'Официант,Пекарь',21:'Кассир,Администратор',
+ 22:'Консультант,Охранник,Грузчик',23:'Психолог,Повар',25:'Охранник',26:'Бухгалтер,Программист,Аналитик',
+ 32:'Тракторист,Разнорабочий',33:'Юрист,Экономист',34:'Официант,Музыкант',37:'Садовник,Разнорабочий',38:'Грузчик,Кладовщик',
+ 39:'Механик,Разнорабочий',40:'Электрик,Инженер'
+};
+WORK[4]=2;PROFESSIONS[4]='Дворник';
+const occupations=t=>[PROFESSIONS[t],...specialties[t].split(',')];
+const radius={3:4,4:4,8:6,10:6,12:8,15:8,16:8,19:4,20:6,21:6,22:7,24:5,34:6,35:6,36:6,38:5};
+const within=(a,b,r)=>{let [x,y]=xy(a),[u,v]=xy(b);return (x-u)**2+(y-v)**2<=r*r};
+function staffBuildings(eligible,workers){
+ const roster={},work={},roles={},wait=[];
+ for(let k in workers){
+  let t=s.tiles[k],names=occupations(t);
+  roster[k]=names.map((name,i)=>({name,limit:Math.ceil((WORK[t]-i)/names.length),ids:[]}))
+ }
+ function assign(id,k){
+  if(!Object.hasOwn(roster,k)||workers[k]>=WORK[s.tiles[k]])return false;
+  let posts=roster[k],i=s.contracts[id]===k?s.roles?.[id]:null;
+  if(!Number.isInteger(i)||!posts[i]||posts[i].ids.length>=posts[i].limit){
+   i=posts.reduce((best,p,j)=>p.ids.length/p.limit<posts[best].ids.length/posts[best].limit?j:best,0)
+  }
+  posts[i].ids.push(id);workers[k]++;roles[id]=i;work[id]=k;return true
+ }
+ for(let id of eligible)if(!assign(id,s.contracts[id]))wait.push(id);
+ let cursor=0;
+ if(!s.manual){
+  let available=Object.keys(workers).filter(k=>workers[k]<WORK[s.tiles[k]]);
+  while(cursor<wait.length&&available.length){
+   for(let k of available){if(cursor===wait.length)break;assign(wait[cursor++],k)}
+   available=available.filter(k=>workers[k]<WORK[s.tiles[k]])
+  }
+ }
+ s.contracts=work;s.roles=roles;
+ return {roster,work,wait:wait.slice(cursor)}
+}
 function evaluate(){
  const active=Object.keys(s.tiles).filter(k=>!s.sites[k]),net=new Set(['0,5']);
  for(let k of net)for(let q of adj(k))if(s.tiles[q]===1)net.add(q);
@@ -48,15 +88,11 @@ function evaluate(){
   if(BEDS[t]){homes.push(k);let f=s.families[k]??=[];people.push(...f);if(online(k)){capacity+=BEDS[t];eligible.push(...f)}}
   if(!online(k))continue;
   (places[t]??=[]).push(k);
-  if(WORK[t]){workers[k]=0;jobs+=WORK[t]}
+  if(WORK[t]&&adj(k).some(q=>net.has(q))){workers[k]=0;jobs+=WORK[t]}
  }
- let wait=[],work={};
- for(let id of eligible){let k=s.contracts[id];if(workers[k]<WORK[s.tiles[k]]){workers[k]++;work[id]=k}else wait.push(id)}
- let cursor=0;
- if(!s.manual)for(let k in workers)while(workers[k]<WORK[s.tiles[k]]&&cursor<wait.length){work[wait[cursor++]]=k;workers[k]++}
- s.contracts=work;wait=wait.slice(cursor);
+ const {roster,work,wait}=staffBuildings(eligible,workers);
  let pop=people.length,employed=Object.keys(work).length,count=t=>places[t]?.length||0,staff=t=>(places[t]||[]).reduce((a,k)=>a+workers[k],0);
- let near=(k,t,r)=>{let [x,y]=xy(k);return (places[t]||[]).some(q=>{let [u,v]=xy(q);return (u-x)**2+(v-y)**2<=r*r})};
+ let near=(k,t,r=radius[t])=>(places[t]||[]).some(q=>within(k,q,r));
  let utilities=[48+144*(count(6)+count(40)),48+144*count(7),48+144*count(14)];
  let congestion=clamp(Math.round(100*employed/(net.size*6+count(10)*80+count(25)*150+count(31)*15))-40,0,90);
  if(!count(33))s.policy=0;
@@ -69,20 +105,20 @@ function evaluate(){
   let f=s.families[k],list=issues[k]=[],minor=0;
   if(!online(k))list.push('Нет дороги');else served+=f.length;
   utilities.forEach((v,i)=>{if(!online(k)||served>v)list.push(['Нет света','Нет воды','Нет газа'][i])});
-  if(!near(k,3,4)&&!near(k,22,7)&&!near(k,38,5))list.push('Далеко за продуктами');
-  if(s.peak>=40&&!near(k,8,6))list.push('Нужна школа');
-  if(s.peak>=75&&!near(k,10,6))list.push('Нужен автобус');
+  if(!near(k,3)&&!near(k,22)&&!near(k,38))list.push('Далеко за продуктами');
+  if(s.peak>=40&&!near(k,8))list.push('Нужна школа');
+  if(s.peak>=75&&!near(k,10))list.push('Нужен автобус');
   if(s.peak>=100&&!places[9]?.some(q=>district(q)===district(k)))list.push('Нет больницы в квартале');
-  if(![4,12,24,20,21,22,34,35,36].some(t=>near(k,t,t===4?4:6)))list.push('Негде отдохнуть');
+  if(![4,12,24,20,21,22,34,35,36].some(t=>near(k,t)))list.push('Негде отдохнуть');
   if(f.some(id=>!work[id]))list.push('Нет работы');
-  for(let t of [15,16,17,18])if(t<17?s.peak>=150&&!near(k,t,8):served>80+600*count(t)){minor++;list.push('Нужны службы • '+TITLES[t])}
-  if(pollution&&near(k,19,4)&&!near(k,35,3))list.push('Дым завода');
+  for(let t of [15,16,17,18])if(t<17?s.peak>=150&&!near(k,t):served>80+600*count(t)){minor++;list.push('Нужны службы • '+TITLES[t])}
+  if(pollution&&near(k,19)&&!near(k,35,3))list.push('Дым завода');
   if(congestion>60){list.push('Пробки');minor++}
   happy[k]=clamp(Math.round(98-pollution/12-12*list.length+9*minor-4*(s.tax-10)),0,100);
   total+=f.length*happy[k]
  }
  let sheltered=Math.min(s.lost.length,count(23)*60),mood=Math.round((total+40*sheltered)/Math.max(1,pop));
- city={active,net,online,homes,people,pop,capacity,workers,jobs,employed,wait,cost,places,issues,happy,utilities,mood,profit,count,near,trade,food,demand,pollution,income,congestion,sheltered};
+ city={roster,active,net,online,homes,people,pop,capacity,workers,jobs,employed,wait,cost,places,issues,happy,utilities,mood,profit,count,near,trade,food,demand,pollution,income,congestion,sheltered};
  city.outings=[4,24,20,21,34,38,12,36,35,3].flatMap(t=>places[t]||[]).filter(k=>adj(k).some(q=>net.has(q)));
  refreshRoutes()
 }
@@ -99,7 +135,7 @@ function month(){
   if(!c.online(k)||c.happy[k]<45){f.pop();continue}
   while(s.lost.length&&f.length<max)f.push(s.lost.pop());
   if(c.happy[k]>=60){
-   let n=Math.max(0,Math.min(room,growth,max-f.length,c.near(k,10,6)?4:2));
+   let n=Math.max(0,Math.min(room,growth,max-f.length,c.near(k,10)?4:2));
    room-=n;growth-=n;while(n-->0)f.push(s.next++)
   }
  }

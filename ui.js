@@ -1,5 +1,5 @@
 "use strict";
-let pendingCity=null,panel='',category=0,page=0,toast,sceneIDs=[],transfer=false;
+let pendingCity=null,panel='',category=0,page=0,toast,sceneIDs=[];
 const sheet=$('sheet'),button=(act,text,style='')=>'<button class="'+style+'" data-act="'+act+'">'+text+'</button>',row=html=>'<div class="row">'+html+'</div>';
 const person=id=>['Лена','Лев','Нина','Илья','Максим','Кира','Борис','Лера'][(id-1)%8]+' №'+id;
 const signed=n=>(n>0?'+':'')+n;
@@ -21,16 +21,10 @@ function openMenu(name){
  if(name==='city')return dashboard(c,scroll);
  if(name==='jobs'){
   title='Работа';
-  let pool=transfer?Object.keys(s.contracts):c.wait,places=Object.keys(c.workers).filter(k=>c.workers[k]<WORK[s.tiles[k]]);
-  body=tiles([['💼','Без работы',c.pop-c.employed],['🏪','Вакансии',c.jobs-c.employed],['🏠','Без жилья',s.lost.length],['🛏️','В приюте',c.sheltered]])+
-   progress('Трудоустройство',c.employed,c.pop)+row(button('auto','Автонайм '+(s.manual?'○':'✓'),s.manual?'':'primary')+button('all','Нанять всех'));
-  if(!places.length)body+=linkCard('tab2',icon(3),'Создать рабочие места','Построить магазин');
-  body+=button('transfer',transfer?'← К соискателям':'⇄ Перевести сотрудника','full');
-  if(pool.length){
-   body+='<h3>'+(transfer?'Сотрудники':'Ищут работу')+'</h3><div class="faces">'+pool.slice(0,12).map(id=>'<div>'+face(id)+person(id)+'</div>').join('')+'</div>';
-   if(places.length)body+='<div class="box"><select aria-label="Житель" id="person">'+pool.map(id=>'<option value="'+id+'">'+person(id)+'</option>').join('')+'</select><select aria-label="Место работы" id="job">'+places.map(k=>'<option value="'+k+'">'+TITLES[s.tiles[k]]+' · '+k+' · '+(WORK[s.tiles[k]]-c.workers[k])+' мест</option>').join('')+'</select>'+button('hire','✓ Назначить','primary full')+'</div>'
-  }
-  if(s.lost.length)body+=linkCard('tab1',icon(2),'Построить жильё','Для жителей без дома')
+  body=employment(c)
+ }else if(name==='staff'){
+  if(!c.roster[workplace])return openMenu('jobs');
+  t=s.tiles[workplace];title=TITLES[t];body=personnel(c,workplace)
  }else if(name==='council'){
   title='Совет';
   body=tiles([['🌿','Загрязнение',c.pollution+'%'],['🌾','Урожай',c.food],['🧺','Спрос',c.demand],['🪙','Торговля',signed(c.trade)+' ₽']])+
@@ -52,7 +46,10 @@ function openMenu(name){
   if(s.sites[selected])body+=progress('Строительство · сек.',TIME[t]-Math.ceil(s.sites[selected]),TIME[t]);
   else{
    if(BEDS[t])body+=tiles([['👥','Жители',s.families[selected].length+' / '+BEDS[t]],['😊','Настроение',c.happy[selected]+'%']]);
-   else if(WORK[t])body+=progress('Сотрудники',c.workers[selected]||0,WORK[t]);
+   else if(WORK[t]){
+    body+=progress('Сотрудники',c.workers[selected]||0,WORK[t]);
+    if(c.roster[selected])body+=button('staff:'+selected,'💼 Управлять штатом','full');else body+=linkCard('tab0',icon(1),'Подключить дорогу','Для сотрудников')
+   }
    let list=problems(selected);
    if(list.length){
     body+='<h3>Чего не хватает</h3>';
@@ -75,7 +72,7 @@ function openMenu(name){
   if(!shown.length)body+='<p>Сейчас здесь никого нет</p>';
   for(let id of shown){
    let job=s.contracts[id],place=locationOf(id,selected);
-   body+='<p>'+face(id)+person(id)+' · '+(job?PROFESSIONS[s.tiles[job]]:'Ищет работу')+' · '+(place==='street'?'Гуляет':TITLES[s.tiles[place]])+'</p>'
+   body+='<p>'+face(id)+person(id)+' · '+(profession(id))+' · '+(place==='street'?'Гуляет':TITLES[s.tiles[place]])+'</p>'
   }
  }else{
   title=name==='cards'?'Жители и животные':'Тихая излучина';
@@ -127,7 +124,7 @@ function catalog(){
  let tabs=shelves.map(([symbol,name],i)=>'<button data-act="tab'+i+'" aria-label="'+name+'" aria-pressed="'+(i===category)+'">'+symbol+'</button>').join('');
  let cards=types.map(i=>{
   let locked=s.peak<UNLOCK[i];
-  return '<button class="lot" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="180" height="180" data-icon="'+i+'"></canvas><strong>'+TITLES[i]+'</strong><b>'+(locked?'🔒 '+UNLOCK[i]+' 👥':i===5?'↩ 50%':COST[i]+' ₽')+'</b></button>'
+  return '<button class="lot" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="180" height="180" data-icon="'+i+'"></canvas><strong>'+TITLES[i]+'</strong><small>'+(WORK[i]?'💼 '+WORK[i]+' ':'')+(radius[i]?'◎ '+radius[i]:i===9?'Квартал':'')+'</small><b>'+(locked?'🔒 '+UNLOCK[i]+' 👥':i===5?'↩ 50%':COST[i]+' ₽')+'</b></button>'
  }).join('');
  sheet.innerHTML='<div class="rail">'+tabs+'</div><div class="caption">'+title+'<button aria-label="Закрыть" data-act="close">×</button></div><div class="lots">'+cards+'</div>';
  for(let el of sheet.querySelectorAll('canvas'))sprite(el.getContext('2d'),+el.dataset.icon,90,178,176);
@@ -135,6 +132,13 @@ function catalog(){
 }
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a||!loaded)return;
+ if(a.startsWith('staff:')){workplace=a.slice(6);return openMenu('staff')}
+ if(a.startsWith('fire:')){
+  let id=+a.slice(5);if(s.contracts[id]!==workplace)return;
+  s.manual=true;delete s.contracts[id];commit();return openMenu('staff')
+ }
+ if(a==='place')return place();
+ if(a==='cancel'){cancelPreview();tool=0;return stats()}
  if(a==='close')return closeMenu();
  if(a.startsWith('tab')){category=+a.slice(3);return openMenu("build")}
  if(a.startsWith('solve')){
@@ -144,7 +148,7 @@ document.onclick=e=>{
   let el=sheet.querySelector('[data-act=buy'+target+']');
   el.classList.add('recommended');el.scrollIntoView({block:'nearest',inline:'center'});return
  }
- if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();notice(HELP[tool]);return stats()}
+ if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();notice(HELP[tool]+([1,5,31].includes(tool)?'':' · Выбери участок'));return stats()}
  if(a.startsWith('policy'))s.policy=+a.slice(6);
  else switch(a){
   case 'speed':s.speed=({0:1,1:3,3:0})[s.speed];break;
@@ -166,8 +170,11 @@ document.onclick=e=>{
   case 'center':s.cx=-45;s.cy=284;s.z=1;closeMenu();break;
   case 'auto':s.manual=!s.manual;break;
   case 'all':{let old=s.manual;s.manual=false;evaluate();s.manual=old;break}
-  case 'transfer':transfer=!transfer;break;
-  case 'hire':s.contracts[$('person').value]=$('job').value;break;
+  case 'hire':{
+   let id=+$('candidate').value,i=+$('post').value,post=city.roster[workplace][i];
+   if(post.ids.length>=post.limit)return;
+   s.manual=true;s.contracts[id]=workplace;s.roles[id]=i;break
+  }
   case 'prev':case 'next':page+=a==='next'?1:-1;return openMenu('scene');
   case 'remove':return openMenu('demolish');
   case 'destroy':{
@@ -190,7 +197,7 @@ assets.then(()=>{
  setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;
   if(document.hidden)return;
-  if(!panel&&s.speed){let sec=Math.floor(s.time);tick(dt*s.speed);if(sec!==Math.floor(s.time))stats();dirty=true}
+  if(!panel&&!preview&&s.speed){let sec=Math.floor(s.time);tick(dt*s.speed);if(sec!==Math.floor(s.time))stats();dirty=true}
   else if(panel==="scene"&&s.speed){motion+=dt*s.speed;scene()}
   if(dirty){draw();dirty=false}
  },66)
@@ -305,4 +312,28 @@ function room(g,t){
  rect(294,291,414,47,home?'#fb958e':'#c48673');
  if(home){rect(335,249,75,47,'#ffc386');rect(582,249,75,47,'#82cfcd')}
  else sprite(g,t,500,270,140)
+}
+let workplace='';
+function profession(id){
+ return city.roster[s.contracts[id]]?.[s.roles[id]]?.name||'Ищет работу'
+}
+function employment(c){
+ let keys=Object.keys(c.roster);
+ let html=tiles([['💼','Без работы',c.pop-c.employed],['🏪','Вакансии',c.jobs-c.employed],['🏠','Без жилья',s.lost.length],['🛏️','В приюте',c.sheltered]])+
+ progress('Трудоустройство',c.employed,c.pop)+row(button('auto','Автонайм '+(s.manual?'выкл':'вкл'),s.manual?'':'primary')+button('all','Заполнить места'));
+ if(c.wait.length)html+='<h3>Ищут работу</h3><div class="faces">'+c.wait.slice(0,12).map(id=>'<div>'+face(id)+person(id)+'</div>').join('')+'</div>';
+ if(c.pop-c.employed>c.wait.length)html+=linkCard('tab0',icon(1),'Нет пути до работы','Подключите дома к дороге');
+ if(c.jobs===c.employed)html+=linkCard('tab2',icon(3),'Создать рабочие места','Построить магазин');
+ if(s.lost.length)html+=linkCard('tab1',icon(2),'Построить жильё','Для жителей без дома');
+ return html+'<h3>Выбери место работы</h3>'+keys.map(k=>linkCard('staff:'+k,icon(s.tiles[k]),TITLES[s.tiles[k]]+' · '+k,'Занято '+c.workers[k]+' из '+WORK[s.tiles[k]]+' · Свободно '+(WORK[s.tiles[k]]-c.workers[k]))).join('')
+}
+function personnel(c,k){
+ const posts=c.roster[k],pool=[...c.wait,...Object.keys(s.contracts).map(Number)];
+ let html=button('jobs','‹ Все предприятия')+progress('Занято · '+k,c.workers[k],WORK[s.tiles[k]]);
+ let free=posts.map((p,i)=>p.ids.length<p.limit?'<option value="'+i+'">'+p.name+' · мест '+(p.limit-p.ids.length)+'</option>':'').join('');
+ if(free&&pool.length){
+  html+='<div class="box">Найм и перевод<select id="candidate" aria-label="Житель">'+pool.map(id=>'<option value="'+id+'">'+person(id)+' · '+profession(id)+(s.contracts[id]?' · '+s.contracts[id]:'')+'</option>').join('')+'</select><select id="post" aria-label="Должность">'+free+'</select>'+button('hire','Назначить','primary full')+'</div>'
+ }else html+='<div class="box">'+(free?'Жители ещё не заселились':'Все места заняты')+'</div>';
+ html+='<small>Ручное назначение и увольнение отключают автонайм.</small>';
+ return html+posts.map(p=>'<div class="box"><div class="address">'+p.name+'<b>'+p.ids.length+' / '+p.limit+'</b></div>'+p.ids.map(id=>'<div class="employee">'+face(id)+person(id)+button('fire:'+id,'Уволить','danger')+'</div>').join('')+'</div>').join('')
 }

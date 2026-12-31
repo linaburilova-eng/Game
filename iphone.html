@@ -1,8 +1,8 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://raw.githubusercontent.com; script-src 'self' 'sha256-xFJXXaf54ySKl1J/i1r26XFA+AFQtiCRTjjfESE2O6g=' 'sha256-OZlGbL0Nu0D6llwhmShdwBAEr06NM28N2F5RdIuDZVw=' 'sha256-jxijCtbgfgW7eUr4EJubQe6EzPfH16KA1+HS8v2Mq7o=' 'sha256-QJHiPwQiCwemCFSGt0J8qHNeQV67b/j3oCXtY4iJYdE='; style-src 'self' 'unsafe-inline'; img-src https://raw.githubusercontent.com 'self' data:; object-src 'none'">
-<title>Тихая излучина · 6</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://raw.githubusercontent.com; script-src 'self' 'sha256-I5F2z9hAH1JncfiMQAJwYQZN8L4S0SxbUnh28AsL2h0=' 'sha256-OZlGbL0Nu0D6llwhmShdwBAEr06NM28N2F5RdIuDZVw=' 'sha256-JqTUw5j3HeHWpFg+T4XQCwLPMHYdSkfTTSfZDQDj+ro=' 'sha256-QJQaC7iK2j1uyU92XIHP0AleHkRFNiGO2mfxFK03Flo='; style-src 'self' 'unsafe-inline'; img-src https://raw.githubusercontent.com 'self' data:; object-src 'none'">
+<title>Тихая излучина · 7</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#f7f6ff;background:#101528;font:16px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
@@ -113,6 +113,13 @@ main:has(.catalog:not([hidden])) footer,main:has(.catalog:not([hidden])) #tool{v
 .visual #scene{border-radius:18px}
 .visual.wide .row,.visual.wide p{max-width:800px;margin:8px auto}
 @media(max-width:365px){.summary>div{padding:8px;gap:5px}.summary span{font-size:21px}}
+
+.employee{display:flex;align-items:center;gap:8px;margin-top:5px}
+.employee canvas{width:48px}.employee button{margin-left:auto;font-size:14px}
+#proposal:not([hidden]){position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:min(98%,520px);display:flex;align-items:center;background:#171c36f5;border:1px solid #61dacc;padding:10px;border-radius:16px;gap:6px;z-index:2;font-weight:650;font-size:14px}
+#proposal div{flex:1}#proposal small{display:block;color:#a6f9ee}
+main:has(#proposal:not([hidden])) :is(footer,#tool,header button){display:none}
+.lot small{font-size:13px;color:#cbd5ff}
 </style></head><body>
-<main><header id="stats"></header><div id="map"><canvas id="world"></canvas><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><footer><button class="primary" aria-label="Строить" data-act="build">🔨️</button><button aria-label="Город" data-act="city">🏙️</button><button aria-label="Работа" data-act="jobs">💼️</button><button aria-label="Совет" data-act="council">🏛️</button><button aria-label="Ещё" data-act="more">⚙️</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div></main>
+<main><header id="stats"></header><div id="map"><canvas id="world"></canvas><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><div hidden id="proposal"></div><footer><button class="primary" aria-label="Строить" data-act="build">🔨️</button><button aria-label="Город" data-act="city">🏙️</button><button aria-label="Работа" data-act="jobs">💼️</button><button aria-label="Совет" data-act="council">🏛️</button><button aria-label="Ещё" data-act="more">⚙️</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div></main>
 <input type="file" id="backup" accept=".json,application/json" hidden><script src="data.js"></script><script src="game.js"></script><script src="view.js"></script><script src="ui.js"></script></body></html>
