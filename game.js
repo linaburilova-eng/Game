@@ -2,12 +2,40 @@
 const $=id=>document.getElementById(id), key="tihaya.phone.3";
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),xy=k=>k.split(',').map(Number), adj=k=>{let [x,y]=xy(k);return [[x+1,y],[x-1,y],[x,y+1],[x,y-1]].map(String)};
 const water=(x,y)=>[0,1].includes(x-RIVER[y%10]), district=k=>{let [x,y]=xy(k);return 1+Math.floor(x/12)+4*Math.floor(y/12)};
-const empty=()=>({tiles:{},families:{},contracts:{},sites:{},lost:[],cash:550,tax:10,peak:9,next:10,month:1,time:0,speed:1,policy:0,level:0,streak:0,manual:false,news:[],cx:-45,cy:284,z:1});
+const empty=()=>({tiles:{},families:{},contracts:{},sites:{},lost:[],cash:360,tax:10,peak:9,next:10,month:1,time:0,speed:1,policy:0,level:0,streak:0,manual:false,news:[],cx:-45,cy:284,z:1});
+const MONTH=60;
+for(const [id,title,cost,upkeep,profession,help] of [
+ [41,'Лесопилка',110,5,'Лесоруб','Лес в радиусе 3 · до 12 дерева/мес.'],
+ [42,'Шахта',150,6,'Шахтёр','У дороги · до 12 камня/мес.']
+]){
+ TITLES[id]=title;COST[id]=cost;MAINT[id]=upkeep;TIME[id]=25;
+ WORK[id]=4;PROFESSIONS[id]=profession;HELP[id]=help;UNLOCK[id]=0
+}
+function recipe(t){
+ if(t===5)return [0,0];
+ if(t===1)return [0,1];
+ if(t===31)return [1,2];
+ if(t===35)return [0,1];
+ return [Math.ceil(Math.sqrt(COST[t])*.75),Math.ceil(COST[t]/38+1)]
+}
+function materials(t){
+ const [wood,stone]=recipe(t);return (wood?'🪵 '+wood+' ':'')+(stone?'🪨 '+stone:'')
+}
+function purchase(t){
+ let [w,r]=recipe(t);
+ if(s.cash<COST[t]){notice('Недостаточно денег');return false}
+ if(s.wood<w||s.stone<r){notice('Не хватает материалов · Открой склад');return false}
+ s.cash-=COST[t];s.wood-=w;s.stone-=r;return true
+}
+function inventory(){
+ for(let type of ['wood','stone'])if(!Number.isSafeInteger(s[type])||s[type]<0)s[type]=32;
+ if(!['wood','stone'].includes(s.order)||!Number.isFinite(s.remaining)||s.remaining<=0){s.order=null;s.remaining=0}
+}
 function start(){
  let a=empty();
  for(let x=0;x<8;x++)a.tiles[[x,5]]=1;
  for(let [i,x] of [3,5,6].entries()){a.tiles[[x,4]]=2;a.families[[x,4]]=[1+i*3,2+i*3,3+i*3]}
- a.tiles['4,4']=4;a.tiles['4,6']=3;
+ a.tiles['2,3']=35;a.tiles['1,3']=35;a.tiles['4,4']=4;a.tiles['4,6']=3;
  for(let x=17;x<=20;x++)for(let y=13;y<=15;y++)a.tiles[[x,y]]=35;
  return a
 }
@@ -39,7 +67,7 @@ function save(){
 function report(t){s.news.unshift('Месяц '+s.month+' · '+t);s.news.length=Math.min(8,s.news.length)}
 let city;
 // Fixed posts per workplace. Existing contracts keep their roles across hires and saves.
-const specialties={
+const specialties={41:'Столяр,Разнорабочий',42:'Геолог,Разнорабочий',
  3:'Кассир,Кладовщик,Грузчик,Охранник,Разнорабочий',4:'Садовник',
  6:'Электрик,Механик',7:'Водопроводчик,Лаборант',8:'Педагог,Повар,Психолог,Завхоз',9:'Медсестра,Хирург,Санитар,Лаборант',
  10:'Механик,Диспетчер',12:'Механик,Кассир',14:'Инженер,Слесарь',15:'Водитель,Спасатель',16:'Патрульный,Следователь',
@@ -79,6 +107,7 @@ function staffBuildings(eligible,workers){
  return {roster,work,wait:wait.slice(cursor)}
 }
 function evaluate(){
+ inventory();
  const active=Object.keys(s.tiles).filter(k=>!s.sites[k]),net=new Set(['0,5']);
  for(let k of net)for(let q of adj(k))if(s.tiles[q]===1)net.add(q);
  let online=k=>[4,35,36].includes(s.tiles[k])||adj(k).some(q=>net.has(q));
@@ -100,7 +129,9 @@ function evaluate(){
  let grain=staff(32)*[4,6,5,2][Math.floor((s.month-1)/3)%4],food=Math.floor((grain+staff(37)*5+Math.min(grain,staff(39)*4))*(s.policy===2?1.5:1));
  let demand=Math.ceil(pop/4)+count(20)*3+count(34)*2,trade=food>demand?Math.min(food-demand,staff(38)*6):2*Math.min(0,food-demand+12);
  cost+=s.policy?12+Math.ceil(pop*.08):0;
- let income=Math.round(employed*s.tax*.5),profit=income+trade-cost,total=0,served=0;
+ trade=Math.round(trade*.55);
+ const timber=(places[41]||[]).reduce((n,k)=>n+(near(k,35,3)?workers[k]*3:0),0),rock=staff(42)*3;
+ let income=Math.round(employed*s.tax*.32),profit=income+trade-cost,total=0,served=0;
  for(let k of homes){
   let f=s.families[k],list=issues[k]=[],minor=0;
   if(!online(k))list.push('Нет дороги');else served+=f.length;
@@ -118,16 +149,16 @@ function evaluate(){
   total+=f.length*happy[k]
  }
  let sheltered=Math.min(s.lost.length,count(23)*60),mood=Math.round((total+40*sheltered)/Math.max(1,pop));
- city={roster,active,net,online,homes,people,pop,capacity,workers,jobs,employed,wait,cost,places,issues,happy,utilities,mood,profit,count,near,trade,food,demand,pollution,income,congestion,sheltered};
+ city={timber,rock,roster,active,net,online,homes,people,pop,capacity,workers,jobs,employed,wait,cost,places,issues,happy,utilities,mood,profit,count,near,trade,food,demand,pollution,income,congestion,sheltered};
  city.outings=[4,24,20,21,34,38,12,36,35,3].flatMap(t=>places[t]||[]).filter(k=>adj(k).some(q=>net.has(q)));
  refreshRoutes()
 }
 function month(){
- let c=city;s.cash+=c.profit;s.month++;
+ let c=city;s.cash+=c.profit;s.wood+=c.timber;s.stone+=c.rock;s.month++;
  if(c.count(33)){
   let ok=[!c.pollution&&c.count(35),c.food>=c.demand,c.employed===c.pop,c.mood>=85][s.level%4];
   s.streak=ok&&c.pop>=9?s.streak+1:0;
-  if(s.streak>=3){s.streak=0;s.level++;let reward=150+Math.min(s.level*25,1000);s.cash+=reward;report('Награда совета +'+reward+' ₽')}
+  if(s.streak>=3){s.streak=0;s.level++;let reward=35+Math.min(s.level*5,150);s.cash+=reward;report('Награда совета +'+reward+' ₽')}
  }
  let room=Math.min(...c.utilities,c.jobs+Math.max(3,Math.floor(c.jobs/12)))-c.pop,growth=3+Math.floor(c.pop/40);
  for(let k of c.homes){
@@ -148,7 +179,11 @@ function tick(delta){
  let changed=false;
  for(let k in s.sites)if((s.sites[k]-=delta)<=0){delete s.sites[k];report('Готово • '+TITLES[s.tiles[k]]);changed=true}
  if(changed)evaluate();
- if(Math.floor(old/10)!==Math.floor(s.time/10)){month();changed=true}
+ if(s.order&&(s.remaining-=delta)<=0){
+  s[s.order]+=6;notice(s.order==='wood'?'На склад доставлено 🪵 6':'На склад доставлено 🪨 6');
+  s.order=null;s.remaining=0;changed=true
+ }
+ if(Math.floor(old/MONTH)!==Math.floor(s.time/MONTH)){month();changed=true}
  if(changed||Math.floor(old/3)!==Math.floor(s.time/3))save()
 }
 // Cache connected paths until the road network or available destinations change.
