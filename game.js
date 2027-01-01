@@ -114,7 +114,10 @@ function staffBuildings(eligible,workers){
  return {roster,work,wait:wait.slice(cursor)}
 }
 function penalty(label){return label==='Пробки'||label.startsWith('Нужны службы')?3:12}
-function moodBase(pollution){return 98+Math.round(-pollution/12)-4*(s.tax-10)}
+function homeScore(list,pollution,rate){
+ return clamp(98+Math.round(-pollution/12)-4*(rate-10)-list.reduce((sum,label)=>sum+penalty(label),0),0,100)
+}
+function taxIncome(employed,rate){return Math.round(employed*rate*.32)}
 function evaluate(){
  inventory();
  const active=Object.keys(s.tiles).filter(k=>!s.sites[k]),net=new Set(['0,5']);
@@ -141,7 +144,7 @@ function evaluate(){
  cost+=s.policy?12+Math.ceil(pop*.08):0;
  trade=Math.round(trade*.55);
  const timber=(places[41]||[]).reduce((n,k)=>n+(near(k,35,3)?workers[k]*3:0),0),rock=staff(42)*3;
- let income=Math.round(employed*s.tax*.32),profit=income+trade-cost,total=0,served=0;
+ let income=taxIncome(employed,s.tax),profit=income+trade-cost,total=0,served=0;
  for(let k of homes){
   let f=s.families[k],list=issues[k]=[];
   if(!online(k))list.push('Нет дороги');else served+=f.length;
@@ -155,7 +158,7 @@ function evaluate(){
   for(let t of [15,16,17,18])if(t<17?s.peak>=150&&!near(k,t):served>80+600*count(t)){list.push('Нужны службы • '+TITLES[t])}
   if(pollution&&near(k,19)&&!near(k,35,3))list.push('Дым завода');
   if(congestion>60){list.push('Пробки')}
-  happy[k]=clamp(moodBase(pollution)-list.reduce((sum,label)=>sum+penalty(label),0),0,100);
+  happy[k]=homeScore(list,pollution,s.tax);
   total+=f.length*happy[k]
  }
  let sheltered=Math.min(s.lost.length,count(23)*60),mood=Math.round((total+40*sheltered)/Math.max(1,pop));
