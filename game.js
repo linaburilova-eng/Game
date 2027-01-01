@@ -1,8 +1,8 @@
 "use strict";
-const $=id=>document.getElementById(id), key="tihaya.phone.3";
+const $=id=>document.getElementById(id), key="tihaya.phone.9",previousKey="tihaya.phone.3";
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),xy=k=>k.split(',').map(Number), adj=k=>{let [x,y]=xy(k);return [[x+1,y],[x-1,y],[x,y+1],[x,y-1]].map(String)};
 const water=(x,y)=>[0,1].includes(x-RIVER[y%10]), district=k=>{let [x,y]=xy(k);return 1+Math.floor(x/12)+4*Math.floor(y/12)};
-const empty=()=>({tiles:{},families:{},contracts:{},sites:{},lost:[],cash:360,tax:10,peak:9,next:10,month:1,time:0,speed:1,policy:0,level:0,streak:0,manual:false,news:[],cx:-45,cy:284,z:1});
+const empty=()=>({tiles:{},families:{},contracts:{},sites:{},lost:[],cash:360,tax:10,peak:9,next:10,month:1,time:0,speed:1,policy:0,level:0,streak:0,manual:false,news:[],cx:12,cy:284,z:.93});
 const MONTH=60;
 for(const [id,title,cost,upkeep,profession,help] of [
  [41,'Лесопилка',110,5,'Лесоруб','Лес в радиусе 3 · до 12 дерева/мес.'],
@@ -10,6 +10,13 @@ for(const [id,title,cost,upkeep,profession,help] of [
 ]){
  TITLES[id]=title;COST[id]=cost;MAINT[id]=upkeep;TIME[id]=25;
  WORK[id]=4;PROFESSIONS[id]=profession;HELP[id]=help;UNLOCK[id]=0
+}
+const serviceNames=['Нет света','Нет воды','Нет газа'];
+const supplies={6:0,40:0,7:1,14:2,43:0,44:1,45:2};
+const supplySize=t=>t>=43?24:144;
+for(let [id,title,price,role] of [[43,'Генератор',65,'Электрик'],[44,'Скважина',55,'Водопроводчик'],[45,'Газгольдер',60,'Техник']]){
+ TITLES[id]=title;COST[id]=price;MAINT[id]=2;TIME[id]=12;
+ WORK[id]=2;PROFESSIONS[id]=role;HELP[id]='У дороги · на 24 жителя';UNLOCK[id]=0
 }
 function recipe(t){
  if(t===5)return [0,0];
@@ -55,10 +62,9 @@ function importOld(text){
 }
 let statusText='Автосохранение включено',s;
 try{
- let current=localStorage.getItem(key),old=localStorage.getItem('tihaya.auto.v1');
- if(current)s=JSON.parse(current);
- else if(old){s=importOld(old);statusText='Город перенесён из версии 2'}
-}catch{statusText='Не удалось открыть сохранение v2. Оригинал сохранён.'}
+ let current=localStorage.getItem(key);
+ if(current)s=JSON.parse(current)
+}catch{statusText='Не удалось открыть сохранение'}
 s=s||start();
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s))}
@@ -67,7 +73,7 @@ function save(){
 function report(t){s.news.unshift('Месяц '+s.month+' · '+t);s.news.length=Math.min(8,s.news.length)}
 let city;
 // Fixed posts per workplace. Existing contracts keep their roles across hires and saves.
-const specialties={41:'Столяр,Разнорабочий',42:'Геолог,Разнорабочий',
+const specialties={43:'Механик',44:'Механик',45:'Слесарь',41:'Столяр,Разнорабочий',42:'Геолог,Разнорабочий',
  3:'Кассир,Кладовщик,Грузчик,Охранник,Разнорабочий',4:'Садовник',
  6:'Электрик,Механик',7:'Водопроводчик,Лаборант',8:'Педагог,Повар,Психолог,Завхоз',9:'Медсестра,Хирург,Санитар,Лаборант',
  10:'Механик,Диспетчер',12:'Механик,Кассир',14:'Инженер,Слесарь',15:'Водитель,Спасатель',16:'Патрульный,Следователь',
@@ -122,7 +128,8 @@ function evaluate(){
  const {roster,work,wait}=staffBuildings(eligible,workers);
  let pop=people.length,employed=Object.keys(work).length,count=t=>places[t]?.length||0,staff=t=>(places[t]||[]).reduce((a,k)=>a+workers[k],0);
  let near=(k,t,r=radius[t])=>(places[t]||[]).some(q=>within(k,q,r));
- let utilities=[48+144*(count(6)+count(40)),48+144*count(7),48+144*count(14)];
+ let utilities=[0,0,0];
+ for(let [t,i] of Object.entries(supplies))utilities[i]+=supplySize(+t)*count(t);
  let congestion=clamp(Math.round(100*employed/(net.size*6+count(10)*80+count(25)*150+count(31)*15))-40,0,90);
  if(!count(33))s.policy=0;
  let pollution=clamp(20*count(19)+4*count(6)+Math.floor(congestion/3)-count(35)*5-count(36)*2-count(17)*3-count(18)*4-(s.policy===1?35:0),0,100);
@@ -135,7 +142,7 @@ function evaluate(){
  for(let k of homes){
   let f=s.families[k],list=issues[k]=[],minor=0;
   if(!online(k))list.push('Нет дороги');else served+=f.length;
-  utilities.forEach((v,i)=>{if(!online(k)||served>v)list.push(['Нет света','Нет воды','Нет газа'][i])});
+  utilities.forEach((v,i)=>{if(!online(k)||served+(f.length?0:1)>v)list.push(serviceNames[i])});
   if(!near(k,3)&&!near(k,22)&&!near(k,38))list.push('Далеко за продуктами');
   if(s.peak>=40&&!near(k,8))list.push('Нужна школа');
   if(s.peak>=75&&!near(k,10))list.push('Нужен автобус');
