@@ -11,6 +11,11 @@ function resize(){
 }
 new ResizeObserver(resize).observe(world);resize();
 function sprite(g,t,x,y,w,n=0){
+ if(t>=43&&t<=45){
+  sprite(g,[6,7,14][t-43],x,y,w*.82);
+  g.save();g.textAlign='center';g.font=w*.23+'px system-ui';g.fillStyle='white';
+  g.fillText(['⚡','💧','🔥'][t-43],x+w*.24,y-w*.09);g.restore();return
+ }
  if(t===14){
   g.save();g.translate(x,y);g.scale(w/100,w/100);
   const shape=(d,c)=>{g.fillStyle=c;g.fill(new Path2D(d))};
@@ -184,9 +189,9 @@ world.onwheel=e=>{e.preventDefault();s.z=clamp(s.z*Math.exp(-e.deltaY*.002),.18,
 // The map and building sheet share one set of symbols and remedies.
 const needs={
  'Нет дороги':['🛣️',1,'Соединить с въездом'],
- 'Нет света':['⚡',6,'Электростанция'],
- 'Нет воды':['💧',7,'Водонапорная башня'],
- 'Нет газа':['🔥',14,'Газовая станция'],
+ 'Нет света':['⚡',43,'Генератор · 65 ₽'],
+ 'Нет воды':['💧',44,'Скважина · 55 ₽'],
+ 'Нет газа':['🔥',45,'Газгольдер · 60 ₽'],
  'Далеко за продуктами':['🛒',3,'Магазин в радиусе 4 клеток'],
  'Нужна школа':['🎓',8,'Школа в радиусе 6 клеток'],
  'Нужен автобус':['🚌',10,'Автостанция рядом'],
@@ -205,7 +210,7 @@ let bubbles=[];
 function drawNeeds(){
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
  for(let [k,x,y,list] of bubbles){
-  const count=Math.min(s.z<.7?1:2,list.length),r=clamp(16*s.z,12,20);
+  const count=Math.min(s.z<.6?1:3,list.length),r=clamp(12*s.z,9,17);
   let w=r*(count*1.72+.38+(list.length>count?1.35:0));
   let left=x-w/2;
   ctx.fillStyle='#ffae91';ctx.beginPath();ctx.roundRect(left-2,y-r-2,w+4,r*2+4,r+2);ctx.fill();
@@ -222,11 +227,11 @@ let bubbleHits=[];
 let preview=null;
 function coverage(k,t){
  const connected=adj(k).some(q=>city.net.has(q)),ready=connected||[4,35,36].includes(t);
- const r=radius[t],area=t===9,utility=({6:0,40:0,7:1,14:2})[t];
- const cap=utility!=null?city.utilities[utility]+144:[17,18].includes(t)?80+600*(city.count(t)+1):0;
+ const r=radius[t],area=t===9,utility=supplies[t];
+ const cap=utility!=null?city.utilities[utility]+supplySize(t):[17,18].includes(t)?80+600*(city.count(t)+1):0;
  let used=0,homes=[];
  if(ready)for(let h of city.homes){
-  if(cap&&city.online(h)){used+=s.families[h].length;if(used<=cap)homes.push(h)}
+  if(cap&&city.online(h)){used+=s.families[h].length;if(used+(utility!=null&&!s.families[h].length?1:0)<=cap)homes.push(h)}
   else if(area?district(h)===district(k):r&&within(k,h,r))homes.push(h)
  }
  let label=t===41?(city.near(k,35,3)?'Лес рядом':'Нет леса в радиусе 3'):area?'Квартал '+district(k):r?(t===19?'Дым · ':'')+'Радиус '+r+' кл.':cap?'Сеть до '+cap+' жителей':BEDS[t]?BEDS[t]+' жителей':'Весь город';

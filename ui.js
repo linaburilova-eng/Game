@@ -9,7 +9,7 @@ function stats(){
  $('stock').textContent='🪵 '+s.wood+'　🪨 '+s.stone+(s.order?'　⏳ '+Math.ceil(s.remaining)+' с':'');
  let html=[['👥',c.pop,'Жители'],['😊',c.mood+'%','Настроение'],['🪙',s.cash+' ₽','Казна']].map(([icon,n,title])=>'<span aria-label="'+title+' '+n+'">'+icon+'<b>'+n+'</b></span>').join('')+button('speed',s.speed?'×'+s.speed:'▶');
  if($('stats').innerHTML!==html)$('stats').innerHTML=html;
- if(!toast)$('tip').textContent='Мес. '+s.month+'  ·  '+(s.speed?(c.pop>c.employed?'Без работы '+(c.pop-c.employed):c.pop>=Math.min(...c.utilities)?'Нужны ресурсы':c.pop>=c.capacity?'Нужно жильё':'Цель '+([...new Set(UNLOCK)].sort((a,b)=>a-b).find(n=>n>s.peak)||1000*(1+Math.floor(s.peak/1000)))):'Пауза');
+ if(!toast)$('tip').textContent='Мес. '+s.month+'  ·  '+(s.speed?(c.utilities.includes(0)?'Нужны '+['⚡','💧','🔥'].filter((_,i)=>!c.utilities[i]).join(' '):c.pop>c.employed?'Без работы '+(c.pop-c.employed):c.pop>=Math.min(...c.utilities)?'Нужны ресурсы':c.pop>=c.capacity?'Нужно жильё':'Цель '+([...new Set(UNLOCK)].sort((a,b)=>a-b).find(n=>n>s.peak)||1000*(1+Math.floor(s.peak/1000)))):'Пауза');
  $('tool').hidden=!tool;if(tool)$('tool').textContent=TITLES[tool]+'  '+COST[tool]+' ₽  '+materials(tool)+' ×'
 }
 function commit(){evaluate();save();stats();dirty=true}
@@ -44,7 +44,7 @@ function openMenu(name){
   body+=linkCard('tab6',icon(32),'Сельское хозяйство','Фермы, теплицы и мельницы')
  }else if(name==='restore'){
   title='Заменить город?';
-  body=tiles([['🌃','Сейчас','Мес. '+s.month],['💾','Из файла','Мес. '+pendingCity.month]])+row(button('close','Отмена')+button('accept','Заменить','danger'))
+  body=tiles([['🌃','Сейчас','Мес. '+s.month],['💾','После замены','Мес. '+pendingCity.month]])+row(button('close','Отмена')+button('accept','Заменить','danger'))
  }else if(name==='demolish'){
   title='Снести здание?';
   body=tiles([['🪙','Возврат',Math.floor(COST[t]/2)+' ₽'],['🏠','Потеряют жильё',s.families[selected]?.length||0]])+row(button('close','Отмена')+button('destroy','Снести','danger'))
@@ -60,11 +60,13 @@ function openMenu(name){
     if(c.roster[selected])body+=button('staff:'+selected,'💼 Управлять штатом','full');else body+=linkCard('tab0',icon(1),'Подключить дорогу','Для сотрудников')
    }
    let list=problems(selected);
+   if(BEDS[t])body+='<div class="networks">'+serviceNames.map((label,i)=>'<span class="'+(list.includes(label)?'missing':'')+'">'+['⚡ Свет','💧 Вода','🔥 Газ'][i]+(list.includes(label)?' −':' ✓')+'</span>').join('')+'</div>';
+   if(supplies[t]!=null)body+='<div class="box">'+(c.online(selected)?'Подключено · на '+supplySize(t)+' жителей':'Нужна дорога до въезда')+'</div>';
    if(list.length){
     body+='<h3>Чего не хватает</h3>';
     for(let label of list){
      let [symbol,target,hint]=needs[label];
-     if(list.includes('Нет дороги')&&[6,7,14].includes(target)){target=1;hint='Сначала подключить дорогу'}
+     if(list.includes('Нет дороги')&&[43,44,45].includes(target)){target=1;hint='Сначала подключить дорогу'}
      body+=linkCard(typeof target==='number'?'solve'+target:target,symbol,label,hint)
     }
    }else if(BEDS[t])body+='<div class="box">💚 Все потребности закрыты</div>';
@@ -86,6 +88,10 @@ function openMenu(name){
  }else{
   title=name==='cards'?'Жители и животные':'Тихая излучина';
   body='<p>💾 '+statusText+'</p>'+row(button('export','Скачать город')+button('import','Из файла'))+'<div class="gestures">👆 Осмотр　↔ Карта　🤏 Масштаб</div>'+button('cards',name==='cards'?'Скрыть карточки':'Карточки');
+  if(name==='more'){
+   body+=button('restart','↻ Новый город','full');
+   try{if(localStorage.getItem(previousKey))body+=button('previous','Открыть город из версии 8','full')}catch{}
+  }
   if(name==='cards')for(let i=0;i<16;i++){
    let id=c.people[i];
    if(i<8&&!id)continue;
@@ -124,7 +130,7 @@ const shelves=[
  ['🏪','Коммерческие здания',[3,38,20,34,22,26]],
  ['🌳','Парки и досуг',[4,24,36,35,21,12]],
  ['🏥','Городские службы',[8,9,15,16,23,33]],
- ['⚡','Коммуникации',[6,7,14,40,17,18]],
+ ['⚡','Коммуникации',[43,44,45,6,7,14,40,17,18]],
  ['🌾','Производство',[41,42,32,37,39,19]]
 ];
 function catalog(){
@@ -133,7 +139,7 @@ function catalog(){
  let tabs=shelves.map(([symbol,name],i)=>'<button data-act="tab'+i+'" aria-label="'+name+'" aria-pressed="'+(i===category)+'">'+symbol+'</button>').join('');
  let cards=types.map(i=>{
   let locked=s.peak<UNLOCK[i];
-  return '<button class="lot" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="180" height="180" data-icon="'+i+'"></canvas><strong>'+TITLES[i]+'</strong><small>'+materials(i)+'</small><small>'+(WORK[i]?'💼 '+WORK[i]+' ':'')+(radius[i]?'◎ '+radius[i]:i===9?'Квартал':'')+'</small><b>'+(locked?'🔒 '+UNLOCK[i]+' 👥':i===5?'↩ 50%':COST[i]+' ₽')+'</b></button>'
+  return '<button class="lot" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="180" height="180" data-icon="'+i+'"></canvas><strong>'+TITLES[i]+'</strong><small>'+materials(i)+'</small><small>'+(WORK[i]?'💼 '+WORK[i]+' ':'')+(supplies[i]!=null?'👥 '+supplySize(i):radius[i]?'◎ '+radius[i]:i===9?'Квартал':'')+'</small><b>'+(locked?'🔒 '+UNLOCK[i]+' 👥':i===5?'↩ 50%':COST[i]+' ₽')+'</b></button>'
  }).join('');
  sheet.innerHTML='<div class="rail">'+tabs+'</div><div class="caption">'+title+'<button aria-label="Закрыть" data-act="close">×</button></div><div class="lots">'+cards+'</div>';
  for(let el of sheet.querySelectorAll('canvas'))sprite(el.getContext('2d'),+el.dataset.icon,90,178,176);
@@ -173,15 +179,20 @@ document.onclick=e=>{
    link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
    link.download='Tihaya-'+s.month+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return
   }
+  case 'restart':pendingCity=start();return openMenu('restore');
+  case 'previous':{
+   try{pendingCity=JSON.parse(localStorage.getItem(previousKey));if(pendingCity)return openMenu('restore')}catch{}
+   return
+  }
   case 'accept':{
    let previous=s;
-   try{s=pendingCity;evaluate();closeMenu();tool=0;commit();notice('Копия загружена')}
+   try{s=pendingCity;evaluate();cancelPreview();closeMenu();tool=0;commit();notice('Город открыт')}
    catch{s=previous;evaluate();closeMenu();notice('Файл не подходит')}
    return
   }
   case 'import':$('backup').click();return;
   case 'store':save();closeMenu();return notice('Сохранено');
-  case 'center':s.cx=-45;s.cy=284;s.z=1;closeMenu();break;
+  case 'center':s.cx=12;s.cy=284;s.z=.93;closeMenu();break;
   case 'auto':s.manual=!s.manual;break;
   case 'all':{let old=s.manual;s.manual=false;evaluate();s.manual=old;break}
   case 'hire':{
@@ -219,7 +230,7 @@ window.addEventListener('pagehide',suspend);
 window.addEventListener('blur',suspend);
 $('resume').onclick=resume;
 assets.then(()=>{
- loaded=true;activity=last=performance.now();commit();notice(statusText);
+ loaded=true;activity=last=performance.now();commit();notice(city.utilities.includes(0)?'Подключи ⚡ 💧 🔥 · Нажми на дом':statusText);
  setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;
   if(document.hidden||pausedAway)return;
@@ -273,10 +284,10 @@ function dashboard(c,scroll){
  ];
  const meters=services.map(([name,t,max,color,tab])=>{
   let low=c.pop>max;
-  return `<button data-act="tab${tab}" class="meter" style="--ink:${low?'#ff697d':color}">
+  return `<button data-act="${tab===5?'solve'+({6:43,7:44,14:45}[t]):'tab'+tab}" class="meter" style="--ink:${low?'#ff697d':color}">
     <canvas width="336" height="336" data-icon="${t}"></canvas>
     <div>${name} <span>›</span><strong>${low?'↓ ':''}${c.pop} <small>/ ${max}</small></strong></div>
-    <i><em style="width:${Math.min(100,c.pop*100/Math.max(1,max))}%"></em></i></button>`
+    <i><em style="width:${max?Math.min(100,c.pop*100/max):0}%"></em></i></button>`
  }).join('');
  const rate=[['pause','II',0],['normal','×1',1],['fast','×3',3]].map(([a,label,v])=>button(a,label,v===s.speed?'primary':'')).join('');
  const ledger=[['Налоги',c.income,'#67f0cd'],['Торговля',c.trade,'#81baff'],['Расходы',-c.cost,'#ff91ac']];
