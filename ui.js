@@ -20,7 +20,7 @@ function openMenu(name){
  panel=name;sheet.hidden=false;sheet.className=name==='scene'?'wide':'';
  if(name==='build'){clearTimeout(toast);toast=null;stats();return catalog()}
  if(name==='city')return dashboard(c,scroll);
- if(name==='mood'){title='Настроение';body=moodOverview(c)}else if(name==='stock'){
+ if(name==='tax'){title='Ставка налога';body=taxPanel(c)}else if(name==='mood'){title='Настроение';body=moodOverview(c)}else if(name==='stock'){
   title='Склад';
   body=tiles([['🪵','Дерево',s.wood],['🪨','Камень',s.stone],['🪚','Лесопилки','+'+c.timber+'/мес.'],['⛏️','Шахты','+'+c.rock+'/мес.']])+'<h3>Городская бригада</h3>';
   if(s.order)body+=progress(s.order==='wood'?'В лесу · сек.':'В шахте · сек.',30-Math.ceil(s.remaining),30)+'<small>Добыча продолжится и после выхода из игры.</small>';
@@ -54,12 +54,13 @@ function openMenu(name){
   if(t===41||t===42)body+='<div class="box">'+(t===41&&!c.near(selected,35,3)?'Посадите лес в радиусе 3 клеток':(t===41?'🪵 ':'🪨 ')+'+'+3*(c.workers[selected]||0)+' / мес.')+'</div>';
   if(s.sites[selected])body+=progress('Строительство · сек.',TIME[t]-Math.ceil(s.sites[selected]),TIME[t]);
   else{
-   if(BEDS[t])body+=tiles([['👥','Жители',s.families[selected].length+' / '+BEDS[t]],['😊','Настроение',c.happy[selected]+'%']]);
+   if(BEDS[t])body+=tiles([['👥','Жители',s.families[selected].length+' / '+BEDS[t]],[c.happy[selected]<70?'😟':'😊','Настроение дома',c.happy[selected]+'%']]);
    else if(WORK[t]){
     body+=progress('Сотрудники',c.workers[selected]||0,WORK[t]);
     if(c.roster[selected])body+=button('staff:'+selected,'💼 Управлять штатом','full');else body+=linkCard('tab0',icon(1),'Подключить дорогу','Для сотрудников')
    }
    let list=problems(selected);
+   if(BEDS[t])body+=commonMood(c,selected);
    if(BEDS[t])body+='<div class="networks">'+serviceNames.map((label,i)=>'<span class="'+(list.includes(label)?'missing':'')+'">'+['⚡ Свет','💧 Вода','🔥 Газ'][i]+(list.includes(label)?' −':' ✓')+'</span>').join('')+'</div>';
    if(supplies[t]!=null)body+='<div class="box">'+(c.online(selected)?'Подключено · на '+supplySize(t)+' жителей':'Нужна дорога до въезда')+'</div>';
    if(list.length){
@@ -69,8 +70,7 @@ function openMenu(name){
      if(list.includes('Нет дороги')&&[43,44,45].includes(target)){target=1;hint='Сначала подключить дорогу'}
      body+=linkCard(typeof target==='number'?'solve'+target:target,symbol,label+(BEDS[t]?' · −'+penalty(label)+' п.':''),hint)
     }
-   }else if(BEDS[t])body+='<div class="box">💚 Все потребности закрыты</div>';
-   if(BEDS[t])body+=commonMood(c);
+   }
    if(![1,31].includes(t))body+=button('scene',BEDS[t]?'🔑 Квартиры':'🚪 Заглянуть внутрь','primary full')
   }
   body+=row(button('zoom','⊕ Приблизить')+(selected==='0,5'?'':button('remove','Снести','danger')))
@@ -175,7 +175,11 @@ document.onclick=e=>{
    s.order=a;s.remaining=30;closeMenu();notice(s.speed?'Бригада в пути':'Сними паузу для добычи');break;
   case 'speed':s.speed=({0:1,1:3,3:0})[s.speed];break;
   case 'pause':case 'normal':case 'fast':s.speed=({pause:0,normal:1,fast:3})[a];break;
-  case 'minus':case 'plus':s.tax=clamp(s.tax+(a==='plus'?1:-1),5,20);break;
+  case 'tax':taxReturn=panel;draftTax=s.tax;return openMenu('tax');
+  case 'minus':case 'plus':draftTax=clamp(draftTax+(a==='plus'?1:-1),5,20);return openMenu('tax');
+  case 'rate10':case 'rate15':case 'rate20':draftTax=+a.slice(4);return openMenu('tax');
+  case 'applyTax':s.tax=draftTax;commit();return openMenu(taxReturn);
+  case 'backTax':return openMenu(taxReturn);
   case 'export':{
    let link=document.createElement('a');
    link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
@@ -312,7 +316,7 @@ function dashboard(c,scroll){
  <div class="money">
  <div class="headline">За месяц <b style="color:${c.profit<0?'#ff91ac':'#67f0cd'}">${signed(c.profit)} ₽</b></div>
  ${ledger.map(([label,n,color])=>`<div class="entry" style="--ink:${color}">${label}<i><em style="width:${Math.abs(n)*100/total}%"></em></i><strong>${signed(n)} ₽</strong></div>`).join('')}
- <div class="tempo"><span>Ставка налога</span>${button('minus','−')}<strong>${s.tax}%</strong>${button('plus','+')}</div>
+ ${button('tax','Налог '+s.tax+'% · Изменить ›','full moodLink')}
  </div>
  <div class="actions">${button('center','◎  К центру')+button('store','✓  Сохранить','primary')}</div></div>`;
  panorama(sheet.querySelector('.sky canvas'),c);
@@ -331,7 +335,7 @@ function progress(label,n,max){
  return '<div class="box"><div class="address">'+label+'<b>'+n+' / '+max+'</b></div><div class="track"><div style="width:'+clamp(100*n/Math.max(1,max),0,100)+'%"></div></div></div>'
 }
 function banner(name,t){
- const pic={mood:4,jobs:26,council:33,stock:41,more:12,cards:4,restore:33}[name]||t;
+ const pic={tax:33,mood:4,jobs:26,council:33,stock:41,more:12,cards:4,restore:33}[name]||t;
  const people=name==='mood'||name==='jobs'?[1,2,3]:name==='cards'?[2,4]:name==='inspect'?(s.families[selected]||[]).slice(0,3):[];
  return '<div class="banner">'+icon(name==='council'?35:4)+icon(pic)+icon(name==='jobs'?3:35)+'<div>'+people.map(face).join('')+'</div></div>'
 }
@@ -384,11 +388,45 @@ function personnel(c,k){
  html+='<small>Ручное назначение и увольнение отключают автонайм.</small>';
  return html+posts.map(p=>'<div class="box"><div class="address">'+p.name+'<b>'+p.ids.length+' / '+p.limit+'</b></div>'+p.ids.map(id=>'<div class="employee">'+face(id)+person(id)+button('fire:'+id,'Уволить','danger')+'</div>').join('')+'</div>').join('')
 }
-function commonMood(c){
- const tax=4*(10-s.tax),air=Math.round(-c.pollution/12);
- let html='<div class="box">Базовое настроение <b>98%</b><small style="display:block">Итог в пределах 0–100%</small></div>';
- if(tax)html+=linkCard('city','🪙','Налог '+s.tax+'% · '+signed(tax)+' п.',tax<0?'Снизить ставку до 10%':'Ставка ниже 10% даёт бонус');
- if(air)html+=linkCard('solve35','🌿','Загрязнение · '+signed(air)+' п.','Посадить лес или построить очистные');
+function projectedMood(c,rate,k){
+ const score=h=>homeScore(c.issues[h],c.pollution,rate);
+ if(k)return score(k);
+ let total=40*c.sheltered;
+ for(let h of c.homes)total+=s.families[h].length*score(h);
+ return Math.round(total/Math.max(1,c.pop))
+}
+function commonMood(c,k){
+ if(!k&&!c.pop)return '<div class="box">Пока нет жителей</div>';
+ const actual=k?c.happy[k]:c.mood;
+ const neutral=projectedMood(c,10,k),delta=actual-neutral;
+ const air=Math.round(-c.pollution/12);
+ let html='';
+ if(delta){
+  const high=delta<0;
+  html+='<div class="why '+(high?'loss':'')+'"><strong>'+
+   (high?'Высокий налог ':'Низкий налог ')+s.tax+'% · '+(high?'−':'+')+Math.abs(delta)+' п.</strong>'+
+   '<div>При налоге 10% '+(k?'в доме':'в городе')+' было бы <b>'+neutral+'%</b></div>'+
+   '<div class="calc">'+neutral+'% '+(high?'−':'+')+' '+Math.abs(delta)+' п. = '+actual+'%</div>'+
+   button('tax','Сравнить ставки ›','full')+'</div>'
+ }else if(actual===98&&!air&&s.tax===10&&!(k?c.issues[k].length:s.lost.length)){
+  html+='<div class="box">💚 Жители довольны. При налоге 10% и без жалоб настроение составляет 98%.</div>'
+ }
+ if(air)html+=linkCard('solve35','🌿','Загрязнение · −'+Math.abs(air)+' п.','Посадить лес или построить очистные');
+ return html
+}
+let draftTax=10,taxReturn='city';
+function taxPanel(c){
+ const k=taxReturn==='inspect'?selected:null;
+ const change=(title,old,next,unit)=>'<div class="address">'+title+'<b>'+old+unit+' → '+next+unit+'</b></div>';
+ const profit=taxIncome(c.employed,draftTax)+c.trade-c.cost;
+ let html='<div class="box">Сейчас налог <b>'+s.tax+'%</b><div class="tempo">'+button('minus','−')+'<strong>'+draftTax+'%</strong>'+button('plus','+')+'</div>'+
+ row([10,15,20].map(v=>button('rate'+v,v+'%',draftTax===v?'primary':'')).join(''))+'</div>';
+ html+='<h3>Если выбрать '+draftTax+'%</h3><div class="box forecast">'+
+ (k?change('🏠 Этот дом',c.happy[k],projectedMood(c,draftTax,k),'%'):'')+
+ change('😊 Весь город',c.mood,projectedMood(c,draftTax),'%')+
+ change('🪙 Баланс за месяц',signed(c.profit),signed(profit),' ₽')+'</div>'+
+ '<small>При текущем числе работников и расходах. Каждый пункт налога сверх 10% снижает настроение в домах на 4 пункта.</small>'+
+ button('applyTax','Применить '+draftTax+'%','full primary')+button('backTax','Назад без изменений','full');
  return html
 }
 function moodOverview(c){
@@ -398,19 +436,19 @@ function moodOverview(c){
   if(n)for(let label of c.issues[k])counts.set(label,(counts.get(label)||0)+n)
  }
  let html=tiles([[c.mood<70?'😟':'😊','Настроение',c.mood+'%'],['👥','Жители',c.pop]])+
- '<small>Среднее по жителям. Потери указаны для каждого, кого касается проблема.</small>';
+ commonMood(c);
  if(s.lost.length)html+=linkCard('tab1',icon(2),'Без жилья · '+s.lost.length,'В приюте 40%, на улице 0%. Построить жильё');
  const ranked=[...counts].sort(([a,x],[b,y])=>penalty(b)*y-penalty(a)*x);
- if(ranked.length)html+='<h3>Что улучшить в первую очередь</h3>';
+ if(ranked.length)html+='<h3>Жалобы жителей</h3>';
  for(let [label,n] of ranked){
   const [symbol,target,hint]=needs[label];
   let online=c.homes.some(k=>c.online(k)&&c.issues[k].includes(label));
   const road=!online&&serviceNames.includes(label);
   html+=linkCard(road?'solve1':typeof target==='number'?'solve'+target:target,symbol,label+' · −'+penalty(label)+' п.',n+' чел. · '+(road?'Сначала подключить дорогу':hint))
  }
- html+=commonMood(c);
+
  const homes=c.homes.filter(k=>s.families[k].length).sort((a,b)=>c.happy[a]-c.happy[b]);
- if(homes.length)html+='<h3>Дома с самым низким настроением</h3>';
+ if(homes.length)html+='<h3>Настроение по домам</h3>';
  for(let k of homes.slice(0,5))html+=linkCard('home:'+k,icon(s.tiles[k]),TITLES[s.tiles[k]]+' · '+c.happy[k]+'%','Квартал '+district(k)+' · '+k+' · Разобрать причины');
  return html
 }
