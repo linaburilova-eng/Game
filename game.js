@@ -173,19 +173,49 @@ function month(){
   s.streak=ok&&c.pop>=9?s.streak+1:0;
   if(s.streak>=3){s.streak=0;s.level++;let reward=35+Math.min(s.level*5,150);s.cash+=reward;report('Награда совета +'+reward+' ₽')}
  }
- let room=Math.min(...c.utilities,c.jobs+Math.max(3,Math.floor(c.jobs/12)))-c.pop,growth=3+Math.floor(c.pop/40);
- for(let k of c.homes){
-  let f=s.families[k],max=BEDS[s.tiles[k]];
-  if(!c.online(k)||c.happy[k]<45){f.pop();continue}
-  while(s.lost.length&&f.length<max)f.push(s.lost.pop());
-  if(c.happy[k]>=60){
-   let n=Math.max(0,Math.min(room,growth,max-f.length,c.near(k,10)?4:2));
-   room-=n;growth-=n;while(n-->0)f.push(s.next++)
-  }
+ for(let k of c.homes)if(!c.online(k)||c.happy[k]<45)s.families[k].pop();
+ evaluate()
+}
+function migrationLimit(c){
+ return Math.max(0,Math.min(...c.utilities,c.jobs+Math.max(3,Math.floor(c.jobs/12)))-c.pop)
+}
+function housingProblem(c,k){
+ if(!c.online(k))return 'Подключите дом к дороге';
+ if(s.lost.length)return c.happy[k]<50?'Поднимите настроение дома до 50%':'';
+ let i=c.utilities.findIndex(n=>n<=c.pop);
+ if(i>=0)return ['Добавьте мощность электросети','Увеличьте подачу воды','Увеличьте подачу газа'][i];
+ if(c.happy[k]<50)return 'Поднимите настроение дома до 50%';
+ if(!migrationLimit(c))return 'Создайте рабочие места';
+ return ''
+}
+function housingStatus(c,k){
+ let n=BEDS[s.tiles[k]]-s.families[k].length;
+ if(!n)return '🏠 Дом полностью заселён';
+ const why=housingProblem(c,k);
+ if(why)return 'Пустых мест · '+n+'<br>⏸ '+why;
+ return '🧳 Свободно '+n+' · '+(s.speed?'Следующая волна через '+Math.ceil((15-s.time%15)/s.speed)+' с игры':'Снимите паузу для заселения')
+}
+function arrivals(newHomes=[]){
+ let c=city,room=migrationLimit(c),growth=2+Math.floor(c.pop/40),moved=0;
+ const candidates=newHomes.length?newHomes:c.homes.slice().sort((a,b)=>s.families[a].length/BEDS[s.tiles[a]]-s.families[b].length/BEDS[s.tiles[b]]);
+ for(let k of candidates){
+  const f=s.families[k],max=BEDS[s.tiles[k]];
+  if(!f||f.length>=max||housingProblem(c,k))continue;
+  while(s.lost.length&&f.length<max){f.push(s.lost.pop());moved++}
+  let n=Math.min(room,growth,max-f.length,c.near(k,10)?4:2);
+  room-=n;growth-=n;
+  while(n-->0)f.push(s.next++);
+  if(!s.lost.length&&(!room||!growth))break
  }
- evaluate();
- UNLOCK.forEach((n,t)=>{if(n>s.peak&&n<=city.pop)report('Доступно • '+TITLES[t])});
- s.peak=Math.max(s.peak,city.pop)
+ if(moved||room<migrationLimit(c)){
+  evaluate();
+  UNLOCK.forEach((n,t)=>{if(n>s.peak&&n<=city.pop)report('Доступно • '+TITLES[t])});
+  s.peak=Math.max(s.peak,city.pop);
+  notice(city.pop>c.pop?'🧳 Новые жители +'+(city.pop-c.pop):'🏠 Получили жильё · '+moved);
+  stats();return true
+ }
+ if(newHomes.length)notice(housingProblem(c,newHomes[0])||'Дом готов');
+ return false
 }
 // Advance only construction and extraction. Split at completions so a new
 // mine never produces before opening, even after a long absence.
@@ -226,9 +256,11 @@ function settleAbsence(){
 }
 function tick(delta){
  let old=s.time;s.time+=delta;
+ const opening=Object.keys(s.sites).filter(k=>BEDS[s.tiles[k]]&&s.sites[k]<=delta);
  let order=s.order,changed=advanceWork(delta);
  if(order&&!s.order)notice(order==='wood'?'На склад доставлено 🪵 6':'На склад доставлено 🪨 6');
  if(Math.floor(old/MONTH)!==Math.floor(s.time/MONTH)){month();changed=true}
+ if(opening.length||Math.floor(old/15)!==Math.floor(s.time/15))changed=arrivals(opening)||changed;
  if(changed||Math.floor(old/3)!==Math.floor(s.time/3))save()
 }
 // Cache connected paths until the road network or available destinations change.

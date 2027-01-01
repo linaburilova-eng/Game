@@ -51,6 +51,7 @@ function openMenu(name){
  }else if(name==='inspect'){
   title=TITLES[t];
   body='<div class="address">Квартал '+district(selected)+' · '+selected+'<b>'+MAINT[t]+' ₽/мес.</b></div>';
+  if(rotatable(t))body+=button('turnBuilt','↻ Повернуть на 90° · Вход '+['вниз вправо','вниз влево','вверх влево','вверх вправо'][orientation(selected)],'full');
   if(t===41||t===42)body+='<div class="box">'+(t===41&&!c.near(selected,35,3)?'Посадите лес в радиусе 3 клеток':(t===41?'🪵 ':'🪨 ')+'+'+3*(c.workers[selected]||0)+' / мес.')+'</div>';
   if(s.sites[selected])body+=progress('Строительство · сек.',TIME[t]-Math.ceil(s.sites[selected]),TIME[t]);
   else{
@@ -59,6 +60,7 @@ function openMenu(name){
     body+=progress('Сотрудники',c.workers[selected]||0,WORK[t]);
     if(c.roster[selected])body+=button('staff:'+selected,'💼 Управлять штатом','full');else body+=linkCard('tab0',icon(1),'Подключить дорогу','Для сотрудников')
    }
+   if(BEDS[t])body+='<div class="box">'+housingStatus(c,selected)+'</div>';
    let list=problems(selected);
    if(BEDS[t])body+=commonMood(c,selected);
    if(BEDS[t])body+='<div class="networks">'+serviceNames.map((label,i)=>'<span class="'+(list.includes(label)?'missing':'')+'">'+['⚡ Свет','💧 Вода','🔥 Газ'][i]+(list.includes(label)?' −':' ✓')+'</span>').join('')+'</div>';
@@ -105,6 +107,10 @@ function openMenu(name){
  sheet.scrollTop=scroll;
  for(let el of sheet.querySelectorAll('[data-icon]'))sprite(el.getContext('2d'),+el.dataset.icon,168,336,330);
  for(let el of sheet.querySelectorAll('[data-face]'))figure(el.getContext('2d'),+el.dataset.face,76,151,134);
+ if(name==='inspect'&&rotatable(t)){
+  const canvas=sheet.querySelector('.banner>canvas:nth-child(2)'),g=canvas.getContext('2d'),[x,y]=xy(selected);
+  g.clearRect(0,0,336,336);building(g,t,168,315,295,t===2?x:x+y,orientation(selected),true)
+ }
  if(name==='scene')scene()
 }
 function scene(){
@@ -155,6 +161,11 @@ document.onclick=e=>{
   s.manual=true;delete s.contracts[id];commit();return openMenu('staff')
  }
  if(a==='stock'&&preview)cancelPreview();
+ if(a==='turnDraft'&&preview){draftTurn=(draftTurn+1)%4;return propose(preview.k)}
+ if(a==='turnBuilt'&&panel==='inspect'){
+  (s.turns??={})[selected]=(orientation(selected)+1)%4;
+  save();dirty=true;return openMenu('inspect')
+ }
  if(a==='place')return place();
  if(a==='cancel'){cancelPreview();tool=0;return stats()}
  if(a==='close')return closeMenu();
@@ -166,7 +177,7 @@ document.onclick=e=>{
   let el=sheet.querySelector('[data-act=buy'+target+']');
   el.classList.add('recommended');el.scrollIntoView({block:'nearest',inline:'center'});return
  }
- if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();notice(HELP[tool]+([1,5,31].includes(tool)?'':' · Выбери участок'));return stats()}
+ if(a.startsWith('buy')){draftTurn=0;tool=+a.slice(3);closeMenu();notice(HELP[tool]+([1,5,31].includes(tool)?'':' · Выбери участок'));return stats()}
  if(a.startsWith('policy'))s.policy=+a.slice(6);
  else switch(a){
   case 'river':s.cx=576;s.cy=620;s.z=.62;closeMenu();break;
@@ -210,7 +221,7 @@ document.onclick=e=>{
   case 'remove':return openMenu('demolish');
   case 'destroy':{
    let k=selected,t=s.tiles[k];if(!t||k==='0,5')return closeMenu();
-   s.lost.push(...(s.families[k]||[]));delete s.families[k];delete s.tiles[k];delete s.sites[k];s.cash+=Math.floor(COST[t]/2);
+   s.lost.push(...(s.families[k]||[]));delete s.families[k];delete s.turns?.[k];delete s.tiles[k];delete s.sites[k];s.cash+=Math.floor(COST[t]/2);
    closeMenu();return commit()
   }
   case 'zoom':{let [x,y]=xy(selected);s.cx=(x-y)*64;s.cy=(x+y)*32-20;s.z=2;closeMenu();break}
