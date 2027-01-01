@@ -6,10 +6,11 @@ const signed=n=>(n>0?'+':'')+n;
 function notice(t){$('tip').textContent=t;clearTimeout(toast);toast=setTimeout(()=>{toast=null;stats()},2900)}
 function stats(){
  const c=city;
+ $('stock').textContent='🪵 '+s.wood+'　🪨 '+s.stone+(s.order?'　⏳ '+Math.ceil(s.remaining)+' с':'');
  let html=[['👥',c.pop,'Жители'],['😊',c.mood+'%','Настроение'],['🪙',s.cash+' ₽','Казна']].map(([icon,n,title])=>'<span aria-label="'+title+' '+n+'">'+icon+'<b>'+n+'</b></span>').join('')+button('speed',s.speed?'×'+s.speed:'▶');
  if($('stats').innerHTML!==html)$('stats').innerHTML=html;
  if(!toast)$('tip').textContent='Мес. '+s.month+'  ·  '+(s.speed?(c.pop>c.employed?'Без работы '+(c.pop-c.employed):c.pop>=Math.min(...c.utilities)?'Нужны ресурсы':c.pop>=c.capacity?'Нужно жильё':'Цель '+([...new Set(UNLOCK)].sort((a,b)=>a-b).find(n=>n>s.peak)||1000*(1+Math.floor(s.peak/1000)))):'Пауза');
- $('tool').hidden=!tool;if(tool)$('tool').textContent=TITLES[tool]+'  '+COST[tool]+' ₽    ×'
+ $('tool').hidden=!tool;if(tool)$('tool').textContent=TITLES[tool]+'  '+COST[tool]+' ₽  '+materials(tool)+' ×'
 }
 function commit(){evaluate();save();stats();dirty=true}
 function closeMenu(){panel='';sheet.hidden=true;dirty=true}
@@ -19,7 +20,14 @@ function openMenu(name){
  panel=name;sheet.hidden=false;sheet.className=name==='scene'?'wide':'';
  if(name==='build'){clearTimeout(toast);toast=null;stats();return catalog()}
  if(name==='city')return dashboard(c,scroll);
- if(name==='jobs'){
+ if(name==='stock'){
+  title='Склад';
+  body=tiles([['🪵','Дерево',s.wood],['🪨','Камень',s.stone],['🪚','Лесопилки','+'+c.timber+'/мес.'],['⛏️','Шахты','+'+c.rock+'/мес.']])+'<h3>Городская бригада</h3>';
+  if(s.order)body+=progress(s.order==='wood'?'В лесу · сек.':'В шахте · сек.',30-Math.ceil(s.remaining),30)+'<small>Закрой окно, чтобы продолжить добычу.</small>';
+  else body+=linkCard('wood',icon(35),'Заготовить дерево','В лесу · +6 за 30 с · бесплатно')+linkCard('stone',icon(42),'Добыть камень','В горной шахте · +6 за 30 с · бесплатно');
+  body+='<h3>Своя добыча</h3>'+linkCard('solve41',icon(41),'Лесопилка','Нужны дорога и лес в радиусе 3')+linkCard('solve42',icon(42),'Шахта','Нужна дорога')+'<small>Каждый работник добывает 3 единицы в месяц.</small>'+button('river','≈ Посмотреть реку','full')
+ }else if(name==='jobs'){
+
   title='Работа';
   body=employment(c)
  }else if(name==='staff'){
@@ -43,6 +51,7 @@ function openMenu(name){
  }else if(name==='inspect'){
   title=TITLES[t];
   body='<div class="address">Квартал '+district(selected)+' · '+selected+'<b>'+MAINT[t]+' ₽/мес.</b></div>';
+  if(t===41||t===42)body+='<div class="box">'+(t===41&&!c.near(selected,35,3)?'Посадите лес в радиусе 3 клеток':(t===41?'🪵 ':'🪨 ')+'+'+3*(c.workers[selected]||0)+' / мес.')+'</div>';
   if(s.sites[selected])body+=progress('Строительство · сек.',TIME[t]-Math.ceil(s.sites[selected]),TIME[t]);
   else{
    if(BEDS[t])body+=tiles([['👥','Жители',s.families[selected].length+' / '+BEDS[t]],['😊','Настроение',c.happy[selected]+'%']]);
@@ -116,7 +125,7 @@ const shelves=[
  ['🌳','Парки и досуг',[4,24,36,35,21,12]],
  ['🏥','Городские службы',[8,9,15,16,23,33]],
  ['⚡','Коммуникации',[6,7,14,40,17,18]],
- ['🌾','Производство',[32,37,39,19]]
+ ['🌾','Производство',[41,42,32,37,39,19]]
 ];
 function catalog(){
  sheet.className='catalog';
@@ -124,7 +133,7 @@ function catalog(){
  let tabs=shelves.map(([symbol,name],i)=>'<button data-act="tab'+i+'" aria-label="'+name+'" aria-pressed="'+(i===category)+'">'+symbol+'</button>').join('');
  let cards=types.map(i=>{
   let locked=s.peak<UNLOCK[i];
-  return '<button class="lot" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="180" height="180" data-icon="'+i+'"></canvas><strong>'+TITLES[i]+'</strong><small>'+(WORK[i]?'💼 '+WORK[i]+' ':'')+(radius[i]?'◎ '+radius[i]:i===9?'Квартал':'')+'</small><b>'+(locked?'🔒 '+UNLOCK[i]+' 👥':i===5?'↩ 50%':COST[i]+' ₽')+'</b></button>'
+  return '<button class="lot" data-act="buy'+i+'" '+(locked?'disabled':'')+'><canvas width="180" height="180" data-icon="'+i+'"></canvas><strong>'+TITLES[i]+'</strong><small>'+materials(i)+'</small><small>'+(WORK[i]?'💼 '+WORK[i]+' ':'')+(radius[i]?'◎ '+radius[i]:i===9?'Квартал':'')+'</small><b>'+(locked?'🔒 '+UNLOCK[i]+' 👥':i===5?'↩ 50%':COST[i]+' ₽')+'</b></button>'
  }).join('');
  sheet.innerHTML='<div class="rail">'+tabs+'</div><div class="caption">'+title+'<button aria-label="Закрыть" data-act="close">×</button></div><div class="lots">'+cards+'</div>';
  for(let el of sheet.querySelectorAll('canvas'))sprite(el.getContext('2d'),+el.dataset.icon,90,178,176);
@@ -137,6 +146,7 @@ document.onclick=e=>{
   let id=+a.slice(5);if(s.contracts[id]!==workplace)return;
   s.manual=true;delete s.contracts[id];commit();return openMenu('staff')
  }
+ if(a==='stock'&&preview)cancelPreview();
  if(a==='place')return place();
  if(a==='cancel'){cancelPreview();tool=0;return stats()}
  if(a==='close')return closeMenu();
@@ -151,6 +161,10 @@ document.onclick=e=>{
  if(a.startsWith('buy')){tool=+a.slice(3);closeMenu();notice(HELP[tool]+([1,5,31].includes(tool)?'':' · Выбери участок'));return stats()}
  if(a.startsWith('policy'))s.policy=+a.slice(6);
  else switch(a){
+  case 'river':s.cx=576;s.cy=620;s.z=.62;closeMenu();break;
+  case 'wood':case 'stone':
+   if(s.order)return;
+   s.order=a;s.remaining=30;closeMenu();notice(s.speed?'Бригада в пути':'Сними паузу для добычи');break;
   case 'speed':s.speed=({0:1,1:3,3:0})[s.speed];break;
   case 'pause':case 'normal':case 'fast':s.speed=({pause:0,normal:1,fast:3})[a];break;
   case 'minus':case 'plus':s.tax=clamp(s.tax+(a==='plus'?1:-1),5,20);break;
@@ -190,13 +204,26 @@ document.onclick=e=>{
 };
 $('tool').onclick=()=>{tool=0;stats()};
 let motion=0,last=performance.now();
-document.addEventListener('visibilitychange',()=>{save();last=performance.now()});
-window.addEventListener('pagehide',save);
+let activity=performance.now(),pausedAway=false;
+function suspend(){
+ if(!loaded)return;
+ pausedAway=true;$('resume').hidden=false;save()
+}
+function resume(){
+ if(document.hidden)return;
+ pausedAway=false;$('resume').hidden=true;last=activity=performance.now()
+}
+for(let event of ['pointerdown','pointermove','keydown','wheel'])document.addEventListener(event,()=>activity=performance.now(),{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+window.addEventListener('pagehide',suspend);
+window.addEventListener('blur',suspend);
+$('resume').onclick=resume;
 assets.then(()=>{
- loaded=true;commit();notice(statusText);
+ loaded=true;activity=last=performance.now();commit();notice(statusText);
  setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;
-  if(document.hidden)return;
+  if(document.hidden||pausedAway)return;
+  if(now-activity>60000){suspend();return}
   if(!panel&&!preview&&s.speed){let sec=Math.floor(s.time);tick(dt*s.speed);if(sec!==Math.floor(s.time))stats();dirty=true}
   else if(panel==="scene"&&s.speed){motion+=dt*s.speed;scene()}
   if(dirty){draw();dirty=false}
@@ -284,7 +311,7 @@ function progress(label,n,max){
  return '<div class="box"><div class="address">'+label+'<b>'+n+' / '+max+'</b></div><div class="track"><div style="width:'+clamp(100*n/Math.max(1,max),0,100)+'%"></div></div></div>'
 }
 function banner(name,t){
- const pic={jobs:26,council:33,more:12,cards:4,restore:33}[name]||t;
+ const pic={jobs:26,council:33,stock:41,more:12,cards:4,restore:33}[name]||t;
  const people=name==='jobs'?[1,2,3]:name==='cards'?[2,4]:name==='inspect'?(s.families[selected]||[]).slice(0,3):[];
  return '<div class="banner">'+icon(name==='council'?35:4)+icon(pic)+icon(name==='jobs'?3:35)+'<div>'+people.map(face).join('')+'</div></div>'
 }

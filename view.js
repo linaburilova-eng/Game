@@ -31,6 +31,11 @@ function sprite(g,t,x,y,w,n=0){
   }
   g.restore();return
  }
+ if(t===41||t===42){
+  sprite(g,t===41?39:19,x,y,w);
+  g.save();g.fillStyle='#111833';g.beginPath();g.arc(x+w*.23,y-w*.24,w*.17,0,7);g.fill();
+  g.textAlign='center';g.font=w*.21+'px system-ui';g.fillStyle='white';g.fillText(t===41?'🪵':'⛏️',x+w*.23,y-w*.17);g.restore();return
+ }
  let image,i,cols,sy,sh;
  if(t>=32){i=t-32;image=images.valley;cols=3;sy=[0,410,799][i/3|0];sh=[405,384,394][i/3|0]}
  else if(t>=15&&t<=30){i=t-15;image=images.metro;cols=4}
@@ -88,9 +93,13 @@ function draw(){
  for(let y=0;y<36;y++)for(let x=0;x<48;x++){
   let [u,v]=point(x,y);
   if(u< -100*z||u>width+100*z||v< -38*z||v>height+160*z)continue;
-  let k=x+','+y,t=s.tiles[k],wet=water(x,y);
-  diamond(u,v,65*z,'#3b4166');diamond(u,v,63*z,wet?'#10385a':(x*3+y)%4?'#222744':'#242c49');
-  if(wet){ctx.fillStyle='#287199';ctx.fillRect(u-14*z,v,25*z,z)}
+  diamond(u,v,65*z,'#3b4166');diamond(u,v,63*z,(x*3+y)%4?'#222744':'#242c49')
+ }
+ river();
+ for(let k in s.tiles){
+  let [x,y]=xy(k),t=s.tiles[k],[u,v]=point(x,y);
+  if(u< -100*z||u>width+100*z||v< -38*z||v>height+160*z)continue;
+  if(water(x,y))diamond(u,v,66*z,'#d7ad79');
   if(t===1||t===31){
    diamond(u,v,63*z,'#555976');diamond(u,v,43*z,'#12162e');
    for(let [a,b] of [[1,0],[0,1],[-1,0],[0,-1]]){
@@ -148,8 +157,8 @@ function pick(u,v){
   if(t){cancelPreview();return notice('Участок занят')}
   if(water(x,y)&&![1,31].includes(tool)){cancelPreview();return notice('Здесь можно построить мост')}
   if(![1,31].includes(tool))return propose(k);
-  if(s.cash<COST[tool])return notice('Недостаточно денег');
-  s.cash-=COST[tool];s.tiles[k]=tool;if(TIME[tool])s.sites[k]=TIME[tool]
+  if(!purchase(tool))return;
+  s.tiles[k]=tool;if(TIME[tool])s.sites[k]=TIME[tool]
  }
  commit()
 }
@@ -220,7 +229,7 @@ function coverage(k,t){
   if(cap&&city.online(h)){used+=s.families[h].length;if(used<=cap)homes.push(h)}
   else if(area?district(h)===district(k):r&&within(k,h,r))homes.push(h)
  }
- let label=area?'Квартал '+district(k):r?(t===19?'Дым · ':'')+'Радиус '+r+' кл.':cap?'Сеть до '+cap+' жителей':BEDS[t]?BEDS[t]+' жителей':'Весь город';
+ let label=t===41?(city.near(k,35,3)?'Лес рядом':'Нет леса в радиусе 3'):area?'Квартал '+district(k):r?(t===19?'Дым · ':'')+'Радиус '+r+' кл.':cap?'Сеть до '+cap+' жителей':BEDS[t]?BEDS[t]+' жителей':'Весь город';
  if(!ready)label+=' · Нет дороги';
  else if(area||r||cap)label+=' · Домов '+homes.length;
  if(t===4&&!connected)label+=' · Штату нужна дорога';
@@ -233,14 +242,14 @@ function cancelPreview(){
 function propose(k){
  preview=coverage(k,tool);clearTimeout(toast);toast=null;stats();
  const el=$('proposal');el.hidden=false;
- el.innerHTML='<div>'+TITLES[tool]+(WORK[tool]?' · 💼 '+WORK[tool]:'')+'<small>'+preview.label+'</small></div><button class="primary" data-act="place">✓ '+COST[tool]+' ₽</button><button data-act="cancel" aria-label="Отменить">×</button>';
+ el.innerHTML='<div>'+TITLES[tool]+(WORK[tool]?' · 💼 '+WORK[tool]:'')+'<small>'+preview.label+'</small><small>'+materials(tool)+'</small></div><button class="primary" data-act="place">✓ '+COST[tool]+' ₽</button><button data-act="cancel" aria-label="Отменить">×</button>';
  dirty=true
 }
 function place(){
  if(!preview||preview.t!==tool)return;
  let k=preview.k;
- if(s.tiles[k]||s.cash<COST[tool])return notice('Проверьте участок и бюджет');
- s.cash-=COST[tool];s.tiles[k]=tool;if(TIME[tool])s.sites[k]=TIME[tool];
+ if(s.tiles[k]||!purchase(tool))return;
+ s.tiles[k]=tool;if(TIME[tool])s.sites[k]=TIME[tool];
  cancelPreview();commit()
 }
 function drawCoverage(){
@@ -263,6 +272,59 @@ function drawCoverage(){
   diamond(a,b,62*z,color+'40');ctx.stroke();
   ctx.beginPath();ctx.arc(a,b-17*z,11,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
   ctx.textAlign='center';ctx.font='bold 16px system-ui';ctx.fillStyle='#102536';ctx.fillText(t===19?'×':'✓',a,b-17*z+6)
+ }
+ ctx.restore()
+}
+function river(){
+ const z=s.z;
+ if(point(16,0)[0]<0||point(10,36)[0]>width)return;
+ // Smooth the stepped tile centreline without moving bridge anchors.
+ const center=y=>13.06+1.52*Math.cos((y-4.24)*Math.PI/5)-.12*Math.cos(y*Math.PI*.4);
+ const edge=(y,d)=>point(center(y)+d,y);
+ function band(d,color){
+  ctx.beginPath();
+  for(let i=-4;i<=284;i++)ctx.lineTo(...edge(i/8,-d));
+  for(let i=284;i>=-4;i--)ctx.lineTo(...edge(i/8,d));
+  ctx.closePath();ctx.fillStyle=color;ctx.fill()
+ }
+ band(1.22,'#1c3743');band(1.13,'#17263c');band(1.05,'#526686');band(.99,'#263354');
+ band(.92,'#468eaa');band(.86,'#156889');band(.71,'#105278');band(.54,'#103960');
+ ctx.save();ctx.lineCap='round';
+ for(let i=0;i<220;i++){
+  let y=(i*.163+s.time*.16)%36-.5,[u,v]=edge(y,.79*Math.sin(i*17));
+  if(u< -30||u>width+30||v< -20||v>height+20)continue;
+  ctx.strokeStyle=i%4?'#64e1f35c':'#b8effcaa';ctx.lineWidth=z*1.25;
+  ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(u+z*(7+5*Math.sin(i+s.time)),v-.6*z);ctx.stroke()
+ }
+ for(let i=1;i<72;i++){
+  let y=i*.5,side=i%3?1:-1,[u,v]=edge(y,side*1.03);
+  if(u< -60||u>width+60||v< -60||v>height+60)continue;
+  if(i%5){
+   if(i%4===0){
+    let [a,b]=edge(y,side*1.35);
+    for(let n=0;n<3;n++){
+     let h=(17+n*7)*z,x=a+(n-1)*11*z;
+     ctx.fillStyle='#19233e';ctx.fillRect(x-z,b-h,2*z,h);
+     for(let q=0;q<3;q++){
+      let m=b-(q*6+5)*z;
+      poly([[x-9*z,m],[x,m-h*.68],[x+10*z,m],[x,m+4*z]],['#103c43','#176155','#318779'][q])
+     }
+    }
+   }
+   for(let j=0;j<4;j++){
+    ctx.fillStyle=['#297277','#174655','#49a594','#234153'][j];
+    ctx.beginPath();ctx.ellipse(u+(j-2)*4*z,v-(j%2)*4*z,5*z,3*z,0,0,7);ctx.fill()
+   }
+  }else{
+   let tone=i%2?'#ff9da7':'#ffc88b';
+   ctx.fillStyle='#192342';ctx.fillRect(u-2*z,v-20*z,4*z,21*z);
+   ctx.shadowBlur=14*z;ctx.shadowColor=tone;ctx.fillStyle=tone;ctx.fillRect(u-4*z,v-24*z,8*z,7*z);ctx.shadowBlur=0;
+   for(let j=1;j<=9;j++){
+    let [a,b]=edge(y,side*(.91-j*.068));
+    ctx.globalAlpha=.68-j*.064;ctx.fillRect(a-5*z+3*z*Math.sin(j+s.time*3),b,12*z,z*2)
+   }
+   ctx.globalAlpha=1
+  }
  }
  ctx.restore()
 }
