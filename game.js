@@ -67,6 +67,7 @@ try{
 }catch{statusText='Не удалось открыть сохранение'}
 s=s||start();
 function save(){
+ s.savedAt=Date.now();
  try{localStorage.setItem(key,JSON.stringify(s))}
  catch{$('alert').hidden=false;$('alert').textContent='Safari не разрешает сохранить игру'}
 }
@@ -112,6 +113,8 @@ function staffBuildings(eligible,workers){
  s.contracts=work;s.roles=roles;
  return {roster,work,wait:wait.slice(cursor)}
 }
+function penalty(label){return label==='Пробки'||label.startsWith('Нужны службы')?3:12}
+function moodBase(pollution){return 98+Math.round(-pollution/12)-4*(s.tax-10)}
 function evaluate(){
  inventory();
  const active=Object.keys(s.tiles).filter(k=>!s.sites[k]),net=new Set(['0,5']);
@@ -140,7 +143,7 @@ function evaluate(){
  const timber=(places[41]||[]).reduce((n,k)=>n+(near(k,35,3)?workers[k]*3:0),0),rock=staff(42)*3;
  let income=Math.round(employed*s.tax*.32),profit=income+trade-cost,total=0,served=0;
  for(let k of homes){
-  let f=s.families[k],list=issues[k]=[],minor=0;
+  let f=s.families[k],list=issues[k]=[];
   if(!online(k))list.push('Нет дороги');else served+=f.length;
   utilities.forEach((v,i)=>{if(!online(k)||served+(f.length?0:1)>v)list.push(serviceNames[i])});
   if(!near(k,3)&&!near(k,22)&&!near(k,38))list.push('Далеко за продуктами');
@@ -149,10 +152,10 @@ function evaluate(){
   if(s.peak>=100&&!places[9]?.some(q=>district(q)===district(k)))list.push('Нет больницы в квартале');
   if(![4,12,24,20,21,22,34,35,36].some(t=>near(k,t)))list.push('Негде отдохнуть');
   if(f.some(id=>!work[id]))list.push('Нет работы');
-  for(let t of [15,16,17,18])if(t<17?s.peak>=150&&!near(k,t):served>80+600*count(t)){minor++;list.push('Нужны службы • '+TITLES[t])}
+  for(let t of [15,16,17,18])if(t<17?s.peak>=150&&!near(k,t):served>80+600*count(t)){list.push('Нужны службы • '+TITLES[t])}
   if(pollution&&near(k,19)&&!near(k,35,3))list.push('Дым завода');
-  if(congestion>60){list.push('Пробки');minor++}
-  happy[k]=clamp(Math.round(98-pollution/12-12*list.length+9*minor-4*(s.tax-10)),0,100);
+  if(congestion>60){list.push('Пробки')}
+  happy[k]=clamp(moodBase(pollution)-list.reduce((sum,label)=>sum+penalty(label),0),0,100);
   total+=f.length*happy[k]
  }
  let sheltered=Math.min(s.lost.length,count(23)*60),mood=Math.round((total+40*sheltered)/Math.max(1,pop));
@@ -161,7 +164,7 @@ function evaluate(){
  refreshRoutes()
 }
 function month(){
- let c=city;s.cash+=c.profit;s.wood+=c.timber;s.stone+=c.rock;s.month++;
+ let c=city;s.cash+=c.profit;s.month++;
  if(c.count(33)){
   let ok=[!c.pollution&&c.count(35),c.food>=c.demand,c.employed===c.pop,c.mood>=85][s.level%4];
   s.streak=ok&&c.pop>=9?s.streak+1:0;
@@ -181,15 +184,47 @@ function month(){
  UNLOCK.forEach((n,t)=>{if(n>s.peak&&n<=city.pop)report('Доступно • '+TITLES[t])});
  s.peak=Math.max(s.peak,city.pop)
 }
+// Advance only construction and extraction. Split at completions so a new
+// mine never produces before opening, even after a long absence.
+function advanceWork(seconds){
+ let changed=false;
+ if(s.order&&(s.remaining-=seconds)<=0){
+  s[s.order]+=6;s.order=null;s.remaining=0;changed=true
+ }
+ while(seconds>0){
+  let step=seconds;
+  for(let k in s.sites)step=Math.min(step,Math.max(0,s.sites[k]));
+  for(let [type,rate] of [['wood',city.timber],['stone',city.rock]]){
+   const carry=type+'Progress';
+   let amount=(Number.isFinite(s[carry])?s[carry]:0)+rate*step;
+   const units=Math.floor((amount+1e-8)/MONTH);
+   s[type]+=units;s[carry]=Math.max(0,amount-units*MONTH)
+  }
+  seconds-=step;
+  let finished=false;
+  for(let k in s.sites)if((s.sites[k]-=step)<=0){
+   delete s.sites[k];report('Готово • '+TITLES[s.tiles[k]]);finished=true
+  }
+  if(finished){evaluate();changed=true}
+ }
+ return changed
+}
+function settleAbsence(){
+ const now=Date.now(),elapsed=Number.isFinite(s.savedAt)?Math.max(0,now-s.savedAt)/1000:0;
+ const before=Object.keys(s.sites).length,w=s.wood,r=s.stone;
+ advanceWork(elapsed);
+ const done=before-Object.keys(s.sites).length,parts=[];
+ if(done)parts.push('Построено '+done);
+ if(s.wood>w)parts.push('🪵 +'+(s.wood-w));
+ if(s.stone>r)parts.push('🪨 +'+(s.stone-r));
+ const message=parts.length?'За время отсутствия · '+parts.join(' · '):'';
+ if(message)report(message);
+ save();return message
+}
 function tick(delta){
  let old=s.time;s.time+=delta;
- let changed=false;
- for(let k in s.sites)if((s.sites[k]-=delta)<=0){delete s.sites[k];report('Готово • '+TITLES[s.tiles[k]]);changed=true}
- if(changed)evaluate();
- if(s.order&&(s.remaining-=delta)<=0){
-  s[s.order]+=6;notice(s.order==='wood'?'На склад доставлено 🪵 6':'На склад доставлено 🪨 6');
-  s.order=null;s.remaining=0;changed=true
- }
+ let order=s.order,changed=advanceWork(delta);
+ if(order&&!s.order)notice(order==='wood'?'На склад доставлено 🪵 6':'На склад доставлено 🪨 6');
  if(Math.floor(old/MONTH)!==Math.floor(s.time/MONTH)){month();changed=true}
  if(changed||Math.floor(old/3)!==Math.floor(s.time/3))save()
 }

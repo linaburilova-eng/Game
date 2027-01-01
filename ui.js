@@ -7,7 +7,7 @@ function notice(t){$('tip').textContent=t;clearTimeout(toast);toast=setTimeout((
 function stats(){
  const c=city;
  $('stock').textContent='🪵 '+s.wood+'　🪨 '+s.stone+(s.order?'　⏳ '+Math.ceil(s.remaining)+' с':'');
- let html=[['👥',c.pop,'Жители'],['😊',c.mood+'%','Настроение'],['🪙',s.cash+' ₽','Казна']].map(([icon,n,title])=>'<span aria-label="'+title+' '+n+'">'+icon+'<b>'+n+'</b></span>').join('')+button('speed',s.speed?'×'+s.speed:'▶');
+ let html=[['👥',c.pop,'Жители'],['😊',c.mood+'%','Настроение'],['🪙',s.cash+' ₽','Казна']].map(([icon,n,title])=>title==='Настроение'?'<button class="feeling" data-act="mood" aria-label="Настроение '+n+'">'+(c.mood<70?'😟':'😊')+' '+n+' ›</button>':'<span aria-label="'+title+' '+n+'">'+icon+'<b>'+n+'</b></span>').join('')+button('speed',s.speed?'×'+s.speed:'▶');
  if($('stats').innerHTML!==html)$('stats').innerHTML=html;
  if(!toast)$('tip').textContent='Мес. '+s.month+'  ·  '+(s.speed?(c.utilities.includes(0)?'Нужны '+['⚡','💧','🔥'].filter((_,i)=>!c.utilities[i]).join(' '):c.pop>c.employed?'Без работы '+(c.pop-c.employed):c.pop>=Math.min(...c.utilities)?'Нужны ресурсы':c.pop>=c.capacity?'Нужно жильё':'Цель '+([...new Set(UNLOCK)].sort((a,b)=>a-b).find(n=>n>s.peak)||1000*(1+Math.floor(s.peak/1000)))):'Пауза');
  $('tool').hidden=!tool;if(tool)$('tool').textContent=TITLES[tool]+'  '+COST[tool]+' ₽  '+materials(tool)+' ×'
@@ -20,10 +20,10 @@ function openMenu(name){
  panel=name;sheet.hidden=false;sheet.className=name==='scene'?'wide':'';
  if(name==='build'){clearTimeout(toast);toast=null;stats();return catalog()}
  if(name==='city')return dashboard(c,scroll);
- if(name==='stock'){
+ if(name==='mood'){title='Настроение';body=moodOverview(c)}else if(name==='stock'){
   title='Склад';
   body=tiles([['🪵','Дерево',s.wood],['🪨','Камень',s.stone],['🪚','Лесопилки','+'+c.timber+'/мес.'],['⛏️','Шахты','+'+c.rock+'/мес.']])+'<h3>Городская бригада</h3>';
-  if(s.order)body+=progress(s.order==='wood'?'В лесу · сек.':'В шахте · сек.',30-Math.ceil(s.remaining),30)+'<small>Закрой окно, чтобы продолжить добычу.</small>';
+  if(s.order)body+=progress(s.order==='wood'?'В лесу · сек.':'В шахте · сек.',30-Math.ceil(s.remaining),30)+'<small>Добыча продолжится и после выхода из игры.</small>';
   else body+=linkCard('wood',icon(35),'Заготовить дерево','В лесу · +6 за 30 с · бесплатно')+linkCard('stone',icon(42),'Добыть камень','В горной шахте · +6 за 30 с · бесплатно');
   body+='<h3>Своя добыча</h3>'+linkCard('solve41',icon(41),'Лесопилка','Нужны дорога и лес в радиусе 3')+linkCard('solve42',icon(42),'Шахта','Нужна дорога')+'<small>Каждый работник добывает 3 единицы в месяц.</small>'+button('river','≈ Посмотреть реку','full')
  }else if(name==='jobs'){
@@ -67,9 +67,10 @@ function openMenu(name){
     for(let label of list){
      let [symbol,target,hint]=needs[label];
      if(list.includes('Нет дороги')&&[43,44,45].includes(target)){target=1;hint='Сначала подключить дорогу'}
-     body+=linkCard(typeof target==='number'?'solve'+target:target,symbol,label,hint)
+     body+=linkCard(typeof target==='number'?'solve'+target:target,symbol,label+(BEDS[t]?' · −'+penalty(label)+' п.':''),hint)
     }
    }else if(BEDS[t])body+='<div class="box">💚 Все потребности закрыты</div>';
+   if(BEDS[t])body+=commonMood(c);
    if(![1,31].includes(t))body+=button('scene',BEDS[t]?'🔑 Квартиры':'🚪 Заглянуть внутрь','primary full')
   }
   body+=row(button('zoom','⊕ Приблизить')+(selected==='0,5'?'':button('remove','Снести','danger')))
@@ -147,6 +148,7 @@ function catalog(){
 }
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a||!loaded)return;
+ if(a.startsWith('home:'))return inspect(a.slice(5));
  if(a.startsWith('staff:')){workplace=a.slice(6);return openMenu('staff')}
  if(a.startsWith('fire:')){
   let id=+a.slice(5);if(s.contracts[id]!==workplace)return;
@@ -217,11 +219,15 @@ $('tool').onclick=()=>{tool=0;stats()};
 let motion=0,last=performance.now();
 let activity=performance.now(),pausedAway=false;
 function suspend(){
- if(!loaded)return;
+ if(!loaded||pausedAway)return;
  pausedAway=true;$('resume').hidden=false;save()
 }
 function resume(){
- if(document.hidden)return;
+ if(document.hidden||!pausedAway)return;
+ const message=settleAbsence();
+ stats();dirty=true;
+ if(panel&&!['restore','demolish'].includes(panel))openMenu(panel);
+ if(message)notice(message);
  pausedAway=false;$('resume').hidden=true;last=activity=performance.now()
 }
 for(let event of ['pointerdown','pointermove','keydown','wheel'])document.addEventListener(event,()=>activity=performance.now(),{passive:true});
@@ -230,7 +236,9 @@ window.addEventListener('pagehide',suspend);
 window.addEventListener('blur',suspend);
 $('resume').onclick=resume;
 assets.then(()=>{
- loaded=true;activity=last=performance.now();commit();notice(city.utilities.includes(0)?'Подключи ⚡ 💧 🔥 · Нажми на дом':statusText);
+ loaded=true;activity=last=performance.now();
+ const message=settleAbsence();commit();
+ notice(message||(city.utilities.includes(0)?'Нажми на настроение вверху':statusText));
  setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;
   if(document.hidden||pausedAway)return;
@@ -300,6 +308,7 @@ function dashboard(c,scroll){
  <div class="dash">
  <div class="tempo"><span>🚗 Пробки <b>${c.congestion}%</b></span>${rate}</div>
  <div class="meters">${meters}</div>
+ ${button('mood','😊 '+c.mood+'% · Что улучшить?','moodLink')}
  <div class="money">
  <div class="headline">За месяц <b style="color:${c.profit<0?'#ff91ac':'#67f0cd'}">${signed(c.profit)} ₽</b></div>
  ${ledger.map(([label,n,color])=>`<div class="entry" style="--ink:${color}">${label}<i><em style="width:${Math.abs(n)*100/total}%"></em></i><strong>${signed(n)} ₽</strong></div>`).join('')}
@@ -322,8 +331,8 @@ function progress(label,n,max){
  return '<div class="box"><div class="address">'+label+'<b>'+n+' / '+max+'</b></div><div class="track"><div style="width:'+clamp(100*n/Math.max(1,max),0,100)+'%"></div></div></div>'
 }
 function banner(name,t){
- const pic={jobs:26,council:33,stock:41,more:12,cards:4,restore:33}[name]||t;
- const people=name==='jobs'?[1,2,3]:name==='cards'?[2,4]:name==='inspect'?(s.families[selected]||[]).slice(0,3):[];
+ const pic={mood:4,jobs:26,council:33,stock:41,more:12,cards:4,restore:33}[name]||t;
+ const people=name==='mood'||name==='jobs'?[1,2,3]:name==='cards'?[2,4]:name==='inspect'?(s.families[selected]||[]).slice(0,3):[];
  return '<div class="banner">'+icon(name==='council'?35:4)+icon(pic)+icon(name==='jobs'?3:35)+'<div>'+people.map(face).join('')+'</div></div>'
 }
 function room(g,t){
@@ -374,4 +383,34 @@ function personnel(c,k){
  }else html+='<div class="box">'+(free?'Жители ещё не заселились':'Все места заняты')+'</div>';
  html+='<small>Ручное назначение и увольнение отключают автонайм.</small>';
  return html+posts.map(p=>'<div class="box"><div class="address">'+p.name+'<b>'+p.ids.length+' / '+p.limit+'</b></div>'+p.ids.map(id=>'<div class="employee">'+face(id)+person(id)+button('fire:'+id,'Уволить','danger')+'</div>').join('')+'</div>').join('')
+}
+function commonMood(c){
+ const tax=4*(10-s.tax),air=Math.round(-c.pollution/12);
+ let html='<div class="box">Базовое настроение <b>98%</b><small style="display:block">Итог в пределах 0–100%</small></div>';
+ if(tax)html+=linkCard('city','🪙','Налог '+s.tax+'% · '+signed(tax)+' п.',tax<0?'Снизить ставку до 10%':'Ставка ниже 10% даёт бонус');
+ if(air)html+=linkCard('solve35','🌿','Загрязнение · '+signed(air)+' п.','Посадить лес или построить очистные');
+ return html
+}
+function moodOverview(c){
+ let counts=new Map();
+ for(let k of c.homes){
+  const n=s.families[k].length;
+  if(n)for(let label of c.issues[k])counts.set(label,(counts.get(label)||0)+n)
+ }
+ let html=tiles([[c.mood<70?'😟':'😊','Настроение',c.mood+'%'],['👥','Жители',c.pop]])+
+ '<small>Среднее по жителям. Потери указаны для каждого, кого касается проблема.</small>';
+ if(s.lost.length)html+=linkCard('tab1',icon(2),'Без жилья · '+s.lost.length,'В приюте 40%, на улице 0%. Построить жильё');
+ const ranked=[...counts].sort(([a,x],[b,y])=>penalty(b)*y-penalty(a)*x);
+ if(ranked.length)html+='<h3>Что улучшить в первую очередь</h3>';
+ for(let [label,n] of ranked){
+  const [symbol,target,hint]=needs[label];
+  let online=c.homes.some(k=>c.online(k)&&c.issues[k].includes(label));
+  const road=!online&&serviceNames.includes(label);
+  html+=linkCard(road?'solve1':typeof target==='number'?'solve'+target:target,symbol,label+' · −'+penalty(label)+' п.',n+' чел. · '+(road?'Сначала подключить дорогу':hint))
+ }
+ html+=commonMood(c);
+ const homes=c.homes.filter(k=>s.families[k].length).sort((a,b)=>c.happy[a]-c.happy[b]);
+ if(homes.length)html+='<h3>Дома с самым низким настроением</h3>';
+ for(let k of homes.slice(0,5))html+=linkCard('home:'+k,icon(s.tiles[k]),TITLES[s.tiles[k]]+' · '+c.happy[k]+'%','Квартал '+district(k)+' · '+k+' · Разобрать причины');
+ return html
 }

@@ -2,7 +2,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'">
-<title>Тихая излучина · 9</title>
+<title>Тихая излучина · 10</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#f7f6ff;background:#101528;font:16px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
@@ -127,6 +127,8 @@ main:has(#proposal:not([hidden])) :is(footer,#tool,header button){display:none}
 #resume b{display:inline-block;background:#7af3dc;padding:0 20px;border-radius:20px;color:#0d1832}
 @media(max-height:400px){.lot canvas{width:46px;height:46px}.lot small{font-size:11px}}
 .networks{display:flex;gap:4px;margin:12px 0}.networks span{flex:1;background:#183c45;color:#8efce0;border-radius:12px;padding:10px 0;text-align:center;font-size:14px;font-weight:650}.networks .missing{background:#462741;color:#ffc1ab}
+header .feeling{width:auto;padding:0 9px;color:#ffdfb6;font-size:15px}
+.moodLink{width:100%;margin-bottom:8px}
 </style>
 <main><header id="stats"></header><div id="map"><canvas id="world"></canvas><button id="stock" data-act="stock" aria-label="Склад"></button><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><div hidden id="proposal"></div><footer><button class="primary" aria-label="Строить" data-act="build">🔨️</button><button aria-label="Город" data-act="city">🏙️</button><button aria-label="Работа" data-act="jobs">💼️</button><button aria-label="Совет" data-act="council">🏛️</button><button aria-label="Ещё" data-act="more">⚙️</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div><button id="resume" hidden>Ⅱ　Город на паузе<br><b>▶ Продолжить</b></button></main>
 <input type="file" id="backup" accept=".json,application/json" hidden><script src="data.js"></script><script src="game.js"></script><script src="view.js"></script><script src="ui.js"></script></html>
