@@ -1,8 +1,8 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://raw.githubusercontent.com; script-src 'self' 'sha256-r+FqjoE1swL/74i6MZs1WbZ3E5G1XP7Lf9MJpzF5H+A=' 'sha256-OZlGbL0Nu0D6llwhmShdwBAEr06NM28N2F5RdIuDZVw=' 'sha256-lZZxzCw6YCIUFjVfwP20yDuqcgy3wuk3xKhRnLOTm8o=' 'sha256-tGXYJLnr6/izrp3svxT4x0xStZBITYqR5xxFpdSpCw8='; style-src 'self' 'unsafe-inline'; img-src https://raw.githubusercontent.com 'self' data:; object-src 'none'">
-<title>Тихая излучина · 11</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://raw.githubusercontent.com; script-src 'self' 'sha256-7Kox3r34II4Vt/kwnl5A13k4dBwfYCA8D+70JD3DpFU=' 'sha256-OZlGbL0Nu0D6llwhmShdwBAEr06NM28N2F5RdIuDZVw=' 'sha256-ehmSqm6aSXuwEWI+4PMgly/f6/pea9ai4kBsbJ3pYz4=' 'sha256-rwG3D71wnhRNGNWKF9iuG5Iz1U95QwYdH9XfWifbIZM='; style-src 'self' 'unsafe-inline'; img-src https://raw.githubusercontent.com 'self' data:; object-src 'none'">
+<title>Тихая излучина · 12</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#f7f6ff;background:#101528;font:16px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
@@ -136,6 +136,7 @@ header .feeling{width:auto;padding:0 9px;color:#ffdfb6;font-size:15px}
 .why .full{margin:4px 0 0;background:#ffffff17}
 .forecast .address{padding:7px 0;flex-wrap:wrap}
 .visual .box .tempo{justify-content:center;gap:24px;margin-top:8px}
+#proposal button{padding:7px;white-space:nowrap}#proposal [data-act=turnDraft]{font-size:19px;color:#90fce6}
 </style></head><body>
 <main><header id="stats"></header><div id="map"><canvas id="world"></canvas><button id="stock" data-act="stock" aria-label="Склад"></button><div id="tip">Загрузка города…</div><button hidden id="tool"></button></div><div hidden id="proposal"></div><footer><button class="primary" aria-label="Строить" data-act="build">🔨️</button><button aria-label="Город" data-act="city">🏙️</button><button aria-label="Работа" data-act="jobs">💼️</button><button aria-label="Совет" data-act="council">🏛️</button><button aria-label="Ещё" data-act="more">⚙️</button></footer><section id="sheet" hidden></section><div hidden id="alert"></div><button id="resume" hidden>Ⅱ　Город на паузе<br><b>▶ Продолжить</b></button></main>
 <input type="file" id="backup" accept=".json,application/json" hidden><script src="data.js"></script><script src="game.js"></script><script src="view.js"></script><script src="ui.js"></script></body></html>

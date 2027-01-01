@@ -135,7 +135,7 @@ function draw(){
   if(s.sites[k]){
    diamond(u,v,54*z,'#814c44');ctx.fillStyle='#ffdfa8';ctx.textAlign='center';ctx.font='bold 16px system-ui';ctx.fillText(Math.ceil(s.sites[k])+' с',u,v+4)
   }else{
-   sprite(ctx,t,u,v+30*z,w,t===2?x:x+y);
+   building(ctx,t,u,v+30*z,w,t===2?x:x+y,orientation(k));
    let pet=({2:10,4:8,32:12,35:15,36:11})[t];
    if(pet&&z>.55)figure(ctx,pet,u+12*z*Math.sin(s.time),v+21*z,15*z);
    let list=problems(k);if(list.length)bubbles.push([k,u,v-w*.63,list]);
@@ -247,7 +247,7 @@ function cancelPreview(){
 function propose(k){
  preview=coverage(k,tool);clearTimeout(toast);toast=null;stats();
  const el=$('proposal');el.hidden=false;
- el.innerHTML='<div>'+TITLES[tool]+(WORK[tool]?' · 💼 '+WORK[tool]:'')+'<small>'+preview.label+'</small><small>'+materials(tool)+'</small></div><button class="primary" data-act="place">✓ '+COST[tool]+' ₽</button><button data-act="cancel" aria-label="Отменить">×</button>';
+ el.innerHTML='<div>'+TITLES[tool]+(WORK[tool]?' · 💼 '+WORK[tool]:'')+'<small>'+preview.label+'</small><small>'+materials(tool)+'</small></div>'+(rotatable(tool)?button('turnDraft','↻ '+directions[draftTurn]):'')+'<button class="primary" data-act="place">✓ '+COST[tool]+' ₽</button><button data-act="cancel" aria-label="Отменить">×</button>';
  dirty=true
 }
 function place(){
@@ -255,6 +255,7 @@ function place(){
  let k=preview.k;
  if(s.tiles[k]||!purchase(tool))return;
  s.tiles[k]=tool;if(TIME[tool])s.sites[k]=TIME[tool];
+ if(rotatable(tool))(s.turns??={})[k]=draftTurn;
  cancelPreview();commit()
 }
 function drawCoverage(){
@@ -270,7 +271,7 @@ function drawCoverage(){
   }else ctx.ellipse(u,v,Math.SQRT2*64*z*r,Math.SQRT2*32*z*r,0,0,Math.PI*2);
   ctx.fillStyle=color+'22';ctx.fill();ctx.stroke()
  }
- ctx.globalAlpha=.75;sprite(ctx,t,u,v+30*z,128*z,x+y);ctx.globalAlpha=1;
+ ctx.globalAlpha=.75;building(ctx,t,u,v+30*z,(t===2?145:128)*z,t===2?x:x+y,draftTurn,true);ctx.globalAlpha=1;
  diamond(u,v,58*z,color+'55');ctx.stroke();
  for(let h of homes){
   let [a,b]=point(...xy(h));
@@ -333,3 +334,52 @@ function river(){
  }
  ctx.restore()
 }
+
+// A quarter-turn changes the entrance on the isometric ground plane.
+// Keep the painted roof upright and draw the porch in front or behind it.
+const directions=['↘','↙','↖','↗'];
+function rotatable(t){return !!t&&![1,5,31,35,36].includes(t)}
+function orientation(k){return (s.turns?.[k]||0)&3}
+function building(g,t,x,y,w,n,d,guide=false){
+ if(!rotatable(t))return sprite(g,t,x,y,w,n);
+ g.save();g.translate(x,y-w*.22);g.scale(w/128,w/128);
+ const back=d>=2,side=d===0||d===3?1:-1;
+ function porch(){
+  g.save();g.scale(side,back?-1:1);g.translate(-11,-5);
+  function face(coords,color){
+   g.beginPath();for(let [x,y] of coords)g.lineTo(x,y);g.closePath();g.fillStyle=color;g.fill()
+  }
+  face([[13,12],[30,4],[49,14],[32,22]],'#38253c');
+  for(let j=0;j<4;j++){
+   let x=19+j*4,y=12+j*2;
+   face([[x,y],[x+10,y-5],[x+13,y-3.5],[x+3,y+1.5]],j%2?'#d39372':'#f9c88d')
+  }
+  for(let [a,b] of [[30,22],[49,13]]){
+   g.fillStyle='#192744';g.fillRect(a,b-(back?0:10),2,10);
+   g.fillStyle='#ffcb70';g.fillRect(a-1,b-(back?-8:12),4,4)
+  }
+  g.restore()
+ }
+ if(back)porch();
+ g.save();g.scale(back?-side:side,1);
+ sprite(g,t,back?4:-4,back?27:23,120,n);
+ if(back){
+  // The courtyard wall faces the player when the front is on the far side.
+  g.transform(1,-.48,0,1,1,14);
+  g.fillStyle='#24203d';g.fillRect(0,-18,36,19);
+  g.fillStyle='#64547b';g.fillRect(0,-19,36,2);
+  for(let j=0;j<4;j++){
+   g.fillStyle=j%3?'#ffc280':'#6aaac2';g.fillRect(3+j*8,-14,5,7);
+   g.fillStyle='#433454';g.fillRect(5+j*8,-14,1,7)
+  }
+ }
+ g.restore();
+ if(!back)porch();
+ if(guide||d){
+  g.save();g.translate(side*42,back?-21:21);g.rotate(Math.atan2(back?-1:1,side*2));
+  g.beginPath();g.moveTo(10,0);g.lineTo(-5,-6);g.lineTo(-2,0);g.lineTo(-5,6);g.closePath();
+  g.strokeStyle='#122337';g.lineWidth=3;g.stroke();g.fillStyle='#83ffe4';g.fill();g.restore()
+ }
+ g.restore()
+}
+let draftTurn=0;
